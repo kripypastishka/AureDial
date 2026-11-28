@@ -224,6 +224,11 @@ adb emu gsm call "$number"
 retry 30 call_activity_resumed
 retry 35 answer_call
 capture connected
+adb shell am start -W -n "$package/.MainActivity"
+retry 30 ui_node "Back to call" true
+retry 30 call_activity_resumed
+retry 30 ui_node "Call in progress"
+echo "PASS: the app reopens an active call"
 retry 30 ui_node "Audio output" true
 retry 30 ui_node "Speaker"
 capture audio-output
@@ -244,6 +249,38 @@ adb shell am start -W -n "$package/.MainActivity"
 retry 30 ui_node "Recents"
 retry 30 ui_node "$number"
 capture recents
+retry 30 ui_node "$number" true
+retry 30 ui_node "Call history" true
+retry 30 ui_node "Back"
+capture call-history
+retry 30 ui_node "Back" true
+retry 30 ui_node "Recordings for this call" true
+retry 30 ui_node "Import audio"
+
+recording_filename=auredial-archive-fixture.wav
+python3 - "$output/$recording_filename" <<'PYTHON'
+import struct
+import sys
+import wave
+import math
+with wave.open(sys.argv[1], "wb") as output:
+    output.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+    output.writeframes(b"".join(struct.pack("<h", int(3200 * math.sin(2 * math.pi * 440 * i / 16000)))
+                                for i in range(13 * 16000)))
+PYTHON
+adb shell mkdir -p /sdcard/Download
+adb push "$output/$recording_filename" "/sdcard/Download/$recording_filename"
+docs=$(adb shell cmd package resolve-activity --brief -a android.intent.action.OPEN_DOCUMENT \
+    -c android.intent.category.OPENABLE -t 'audio/*' | tr -d '\r' | tail -n1 | cut -d/ -f1)
+retry 30 ui_node "Import audio" true
+if ! ui_node "$recording_filename" true "$docs"; then
+    retry 25 ui_node "Show roots" true "$docs"
+    retry 25 ui_node "Downloads" true "$docs"
+    retry 25 ui_node "$recording_filename" true "$docs"
+fi
+retry 30 ui_node "$recording_filename"
+capture linked-recordings
+adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Missed" true
 retry 30 ui_node "All" true
 
@@ -302,12 +339,45 @@ retry 30 ui_node "Close"
 capture recording
 retry 30 ui_node "Close" true
 retry 30 ui_node "Why is recording unavailable?"
+retry 30 ui_node "$recording_filename" true
+retry 30 ui_node "Play recording" true
+retry 20 ui_node "Pause recording"
+capture archived-playback
+retry 20 ui_node "Pause recording" true
+retry 30 ui_node "Export audio" true
+if ui_node "Show roots" true "$docs"; then
+    retry 25 ui_node "Downloads" true "$docs"
+fi
+retry 30 ui_node "Save" true "$docs"
+retry 30 ui_node "Audio exported"
+exported=$(adb shell 'ls -1 /sdcard/Download' | tr -d '\r' | awk '/auredial-archive-fixture/ && $0 != "auredial-archive-fixture.wav" {print; exit}')
+test -n "$exported"
+adb pull "/sdcard/Download/$exported" "$output/export.wav"
+cmp "$output/$recording_filename" "$output/export.wav"
+retry 30 ui_node "Delete recording" true
+retry 30 ui_node "Delete this recording?"
+retry 30 ui_node "Delete recording" true
+retry 30 ui_node "No recordings"
+echo "PASS: a call-linked audio file can be imported, played, exported byte-for-byte, and deleted"
 adb shell input keyevent KEYCODE_BACK
-retry 30 ui_node "Settings"
+retry 30 ui_node "Search settings" true
+adb shell input text volume
+adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Caller announcement" true
+retry 30 ui_node "Voice ready"
 retry 30 ui_node "Play test announcement" true
 retry 30 preview_called
 capture voice
+retry 30 ui_scroll_to "Announcement text" true
+retry 30 ui_node "Template" true
+adb shell input text 'Please%s{caller}'
+retry 30 ui_node "Save" true
+retry 30 ui_node "Play test announcement" true
+custom_preview_called() {
+    adb logcat -d -s 'AureDialTestVoice:I' | grep -F 'Custom preview reached offline voice' >/dev/null
+}
+retry 30 custom_preview_called
+capture voice-template
 retry 30 ui_scroll_to "Voice settings" true
 retry 30 ui_scroll_to "Speech engine"
 capture voice-options
@@ -318,7 +388,7 @@ adb shell input keyevent KEYCODE_BACK
 retry 30 ui_scroll_to "Speech rate · 100%"
 adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Settings"
-echo "PASS: call setup, recording information, voice playback and engine picker"
+echo "PASS: call setup, settings search, custom voice text and engine picker"
 
 adb shell cmd uimode night yes
 retry 30 ui_node "Recents" true
@@ -350,5 +420,9 @@ if grep -Fq "Process: $package," "$output/crashes.txt"; then
     exit 1
 fi
 echo "PASS: no AureDial crash recorded"
+if [[ -n ${AURE_TEST_DIAGNOSTICS:-} ]]; then
+    mkdir -p "$AURE_TEST_DIAGNOSTICS"
+    adb shell dumpsys meminfo "$package" > "$AURE_TEST_DIAGNOSTICS/meminfo.txt"
+fi
 
 [[ $keypad_passed == true ]]

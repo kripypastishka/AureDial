@@ -182,8 +182,9 @@ class MainActivity : ComponentActivity() {
         var lastDialRequest by remember { mutableStateOf(dialRequest) }
         var dialSession by rememberSaveable { mutableIntStateOf(0) }
         var details by remember { mutableStateOf<PhoneRow?>(null) }
+        var recordingLink by rememberSaveable { mutableStateOf<RecordingLink?>(null) }
         val page = subpage ?: tab
-        val back = { subpage = null }
+        val back = { subpage = null; recordingLink = null }
         val stateHolder = rememberSaveableStateHolder()
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
@@ -241,19 +242,23 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onDetails = { details = it },
                                 onDial = { openDial("") },
+                                onCall = { if (!place(it)) notify(R.string.action_failed) },
                             )
                             HomePage.PROTECTION -> ProtectionPage(
                                 store, screening, { requestRole(RoleManager.ROLE_CALL_SCREENING) }, ::notify,
                             )
                             HomePage.SETTINGS -> SettingsPage(
                                 status = setup, openCalls = { subpage = HomePage.CALLS },
-                                openVoice = { subpage = HomePage.VOICE }, openRecording = { subpage = HomePage.RECORDING },
+                                openVoice = { subpage = HomePage.VOICE }, openRecording = {
+                                    recordingLink = null
+                                    subpage = HomePage.RECORDING
+                                },
                             )
                             HomePage.CALLS -> CallSetupPage(setup, back, ::configureCalls) {
                                 permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE))
                             }
                             HomePage.VOICE -> VoicePage(back, ::notify)
-                            HomePage.RECORDING -> RecordingPage(back)
+                            HomePage.RECORDING -> RecordingPage(back, recordingLink, inCall, ::notify)
                             HomePage.DIAL -> key(dialSession) {
                                 DialPage(dialNumber, defaultPhone, back) { if (place(it)) back() else notify(R.string.action_failed) }
                             }
@@ -263,7 +268,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         details?.let { row ->
-            NumberDetails(row, store, { details = null }, ::notify) { details = null; openDial(row.number) }
+            NumberDetails(row, store, { details = null }, ::notify, onDial = {
+                if (place(row.number)) details = null else notify(R.string.action_failed)
+            }, openRecordings = {
+                details = null
+                recordingLink = it
+                subpage = HomePage.RECORDING
+            })
         }
     }
 

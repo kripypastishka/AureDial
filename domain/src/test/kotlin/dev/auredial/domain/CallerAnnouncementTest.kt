@@ -73,4 +73,12 @@ class CallerAnnouncementTest {
         assertEquals(AnnouncementAction.KEEP, session.update("next", true, true, 29_000, timing))
     }
 
+    @Test
+    fun keepsCallerReplacementPlainAndRequiresExactlyOneMarker() {
+        assertEquals("Звонит Анна", renderAnnouncement("  Звонит {caller}  ", "Анна"))
+        assertEquals("Call: 2 0 2", renderAnnouncement("Call: {caller}", "2 0 2"))
+        assertEquals("Caller: {caller}", renderAnnouncement("Caller: {caller}", "{caller}"))
+        listOf("No name", "{caller}{caller}", "{other} {caller}", "a".repeat(161) + "{caller}",
+            "bad\n{caller}").forEach { assertNull(announcementTemplate(it)) }
+    }
 }

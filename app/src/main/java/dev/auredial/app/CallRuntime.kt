@@ -43,7 +43,7 @@ data class CallView(val id: String, val name: String?, val number: String?, val 
                     val canHold: Boolean, val canMerge: Boolean, val connectedAt: Long, val verificationFailed: Boolean,
                     val accounts: List<Pair<PhoneAccountHandle, String>>,
                     val fromContacts: Boolean = false, val accountLabel: String? = null)
-data class RouteView(val key: String, val name: String)
+data class RouteView(val key: String, val name: String, val speaker: Boolean = false)
 data class CallUi(val calls: List<CallView> = emptyList(), val muted: Boolean = false,
                   val routes: List<RouteView> = emptyList(), val currentRoute: String? = null,
                   val canAddCall: Boolean = false)
@@ -53,11 +53,24 @@ object CallRuntime {
     private val mutable = MutableStateFlow(CallUi())
     val state = mutable.asStateFlow()
     internal var service: AureInCallService? = null
+    private var previousAudioRoute: String? = null
     internal fun publish(owner: AureInCallService, value: CallUi) {
-        if (service === owner) mutable.value = value
+        if (service !== owner) return
+        if (value.calls.isEmpty()) previousAudioRoute = null
+        else value.routes.firstOrNull { it.key == value.currentRoute && !it.speaker }?.let { previousAudioRoute = it.key }
+        mutable.value = value
     }
     fun action(id: String, action: String) { service?.action(id, action) }
     fun route(key: String) { service?.route(key) }
+    fun toggleSpeaker() {
+        val ui = mutable.value
+        val current = ui.routes.firstOrNull { it.key == ui.currentRoute } ?: return
+        val next = if (current.speaker) {
+            ui.routes.firstOrNull { !it.speaker && it.key == previousAudioRoute }
+                ?: ui.routes.firstOrNull { !it.speaker }
+        } else ui.routes.firstOrNull { it.speaker }
+        next?.let { route(it.key) }
+    }
     fun selectAccount(id: String, account: PhoneAccountHandle) { service?.selectAccount(id,account) }
 }
 
@@ -219,9 +232,9 @@ class AureInCallService : InCallService() {
     }
 
     private fun publish() {
-        val routes=if(Build.VERSION.SDK_INT>=34) endpoints.map { RouteView(it.identifier.toString(),it.endpointName.toString()) } else
+        val routes=if(Build.VERSION.SDK_INT>=34) endpoints.map { RouteView(it.identifier.toString(),it.endpointName.toString(),it.endpointType == CallEndpoint.TYPE_SPEAKER) } else
             listOf(CallAudioState.ROUTE_EARPIECE to R.string.route_earpiece,CallAudioState.ROUTE_SPEAKER to R.string.route_speaker,CallAudioState.ROUTE_WIRED_HEADSET to R.string.route_wired,CallAudioState.ROUTE_BLUETOOTH to R.string.route_bluetooth)
-                .filter { legacyMask and it.first != 0 }.map { RouteView(it.first.toString(),getString(it.second)) }
+                .filter { legacyMask and it.first != 0 }.map { RouteView(it.first.toString(),getString(it.second),it.first == CallAudioState.ROUTE_SPEAKER) }
         CallRuntime.publish(this,CallUi(live().map(::view),muted,routes,if(Build.VERSION.SDK_INT>=34) endpointKey else legacyRoute.toString(), canAddCall()))
     }
     private fun refresh() {

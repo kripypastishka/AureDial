@@ -46,6 +46,8 @@ public final class SmokeVoiceService extends TextToSpeechService {
         String text = request.getCharSequenceText().toString();
         if (text.contains("2 0 2 5 5 5 0 1 2 3")) {
             Log.i("AureDialTestVoice", "Incoming number reached offline voice");
+        } else if (text.equals("Please Alex")) {
+            Log.i("AureDialTestVoice", "Custom preview reached offline voice");
         } else if (text.contains("Alex")) {
             Log.i("AureDialTestVoice", "Preview reached offline voice");
         }

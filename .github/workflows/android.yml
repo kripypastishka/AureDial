@@ -38,7 +38,7 @@ jobs:
 
       - name: Check Telecom on Android 15 emulator
         if: github.event_name != 'push' || github.ref == 'refs/heads/main'
-        timeout-minutes: 10
+        timeout-minutes: 12
         env:
           AURE_IMAGE: system-images;android-35;google_apis;x86_64
         run: |
@@ -55,6 +55,7 @@ jobs:
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
           sleep 2
           export AURE_TEST_SCREENSHOTS="$RUNNER_TEMP/auredial-screens"
+          export AURE_TEST_DIAGNOSTICS="$RUNNER_TEMP/auredial-diagnostics"
           if ! kill -0 "$emulator_pid" || ! bash scripts/emulator-smoke.sh; then
             cat "$RUNNER_TEMP/emulator.log"
             exit 1
@@ -66,6 +67,17 @@ jobs:
         with:
           name: auredial-screens
           path: ${{ runner.temp }}/auredial-screens/*.png
+          if-no-files-found: warn
+
+      - name: Save test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auredial-reports
+          path: |
+            domain/build/test-results/test/TEST-*.xml
+            app/build/reports/lint-results-debug.html
+            ${{ runner.temp }}/auredial-diagnostics/*.txt
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
