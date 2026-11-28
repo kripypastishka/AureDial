@@ -25,17 +25,29 @@ jobs:
         run: |
           report=app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
           if [ -f "$report" ]; then cat "$report"; fi
-      - name: Verify the signed APK and its permissions
+      - name: Verify the signed APK and prepare it for download
+        id: apk
         run: |
           tools="$ANDROID_HOME/build-tools/35.0.0"
           apk=app/build/outputs/apk/debug/app-debug.apk
-          "$tools/apksigner" verify "$apk"
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fx "application-label:'Звонки'" "$RUNNER_TEMP/apk-badging.txt"
+          icon=$(sed -n "s/^application: .* icon='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/apk-badging.txt")
+          "$tools/aapt" dump xmltree "$apk" "$icon" > "$RUNNER_TEMP/apk-icon.txt"
+          grep -Fq 'E: adaptive-icon' "$RUNNER_TEMP/apk-icon.txt"
+          grep -Fq 'E: monochrome' "$RUNNER_TEMP/apk-icon.txt"
           "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/apk-permissions.txt"
           grep -Fq "android.permission.INTERNET'" "$RUNNER_TEMP/apk-permissions.txt"
           if grep -Eq "android.permission.(CAPTURE_AUDIO_OUTPUT|RECORD_AUDIO|MANAGE_OWN_CALLS)'$" "$RUNNER_TEMP/apk-permissions.txt"; then
             cat "$RUNNER_TEMP/apk-permissions.txt"
             exit 1
           fi
+          version=$(jq -er '.elements[0].versionName | strings | select(test("^[0-9A-Za-z._-]+$"))' \
+            app/build/outputs/apk/debug/output-metadata.json)
+          destination="$RUNNER_TEMP/Zvonki-$version.apk"
+          install -m 0644 "$apk" "$destination"
+          printf 'path=%s\n' "$destination" >> "$GITHUB_OUTPUT"
 
       - name: Check Telecom on Android 15 emulator
         if: github.event_name != 'push' || github.ref == 'refs/heads/main'
@@ -81,8 +93,9 @@ jobs:
             ${{ runner.temp }}/auredial-diagnostics/*.txt
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload the installable APK
+        uses: actions/upload-artifact@v7
         with:
-          name: auredial-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.apk.outputs.path }}
+          archive: false
           if-no-files-found: error

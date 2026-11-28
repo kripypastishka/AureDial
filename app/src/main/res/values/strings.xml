@@ -1,12 +1,12 @@
 <resources>
-<string name="app_name">AureDial</string>
+<string name="app_name" translatable="false">Звонки</string>
 
 <string name="dial">Dial</string><string name="protect">Protection</string>
 <string name="phone_number">Phone number</string><string name="open_dialer">Open system dialer</string><string name="delete_digit">Delete digit</string>
 <string name="dial_note">Calls are opened in your default phone app.</string>
 <string name="rules_title">Call protection</string><string name="rules_note">Filter incoming calls with your own lists and show warnings from optional sources.</string>
 <string name="ftc_source_title">FTC call complaints</string>
-<string name="ftc_source_note">Public US complaints for +1 numbers. Updates download when you open AureDial. Your calls and contacts stay on this device.</string>
+<string name="ftc_source_note">Public US complaints for +1 numbers. Updates download when you open the app. Your calls and contacts stay on this device.</string>
 <string name="ftc_source_link">FTC data source</string>
 <string name="ftc_refresh">Update FTC data</string>
 <string name="ftc_updating">Downloading complaints…</string>
@@ -51,7 +51,7 @@
 <string name="announce_caller">Incoming call. %1$s</string>
 <string name="announce_enabled">Announce incoming caller</string>
 <string name="announce_limit">Announces the caller while the phone rings, even when another app is open. Uses an installed offline voice and respects silent mode and Do Not Disturb.</string>
-<string name="default_note">Choose AureDial as your default phone app to receive calls here.</string>
+<string name="default_note">Choose this app as your default phone app to receive calls here.</string>
 <string name="set_default">Set default phone app</string>
 <string name="permissions">Grant permissions</string>
 <string name="notifications">Enable notifications</string>
@@ -70,7 +70,7 @@
 <string name="edit_contact">Edit contact</string>
 <string name="save_contact">Save contact</string>
 <string name="confirm_block">Block this number?</string>
-<string name="confirm_block_note">Enable call filtering and grant AureDial the screening role to apply this rule.</string>
+<string name="confirm_block_note">Enable call filtering and grant this app the screening role to apply this rule.</string>
 <string name="block_saved">Number added to the blocked list.</string>
 <string name="keypad_letters">ABC|DEF|GHI|JKL|MNO|PQRS|TUV|WXYZ</string>
 <string name="voice_interrupted">Speech interrupted by a change in audio routing or call state.</string>
@@ -164,7 +164,7 @@
     <string name="recording_exported">Audio exported</string>
     <string name="recording_delete">Delete recording</string>
     <string name="recording_delete_confirm">Delete this recording?</string>
-    <string name="recording_delete_note">This removes the copy stored in AureDial.</string>
+    <string name="recording_delete_note">This removes the copy stored in the app.</string>
     <string name="recording_import_error">Could not import this audio file. Check the format and free space.</string>
     <string name="recording_play_error">Unable to play the recording.</string>
     <string name="recording_export_error">Unable to export the recording.</string>

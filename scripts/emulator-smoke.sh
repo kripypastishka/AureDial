@@ -210,8 +210,10 @@ done
 retry 30 ui_node "Change in Android settings"
 capture contact-sim-access-denied
 retry 30 ui_node "Manage permissions in Android" true
-retry 30 ui_node "AureDial" false com.android.settings
+retry 30 ui_node "Звонки" false com.android.settings
 retry 30 ui_node "Permissions" false com.android.settings
+capture application-info
+echo "PASS: Android Settings displays the installed app as Звонки"
 adb shell pm clear-permission-flags "$package" android.permission.READ_PHONE_STATE user-set user-fixed
 adb shell pm grant "$package" android.permission.READ_PHONE_STATE
 adb shell input keyevent KEYCODE_BACK
