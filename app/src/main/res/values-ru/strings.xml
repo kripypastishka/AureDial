@@ -1,11 +1,10 @@
 <resources>
-<string name="app_name">AureDial</string>
 <string name="dial">Набор</string><string name="protect">Защита</string>
 <string name="phone_number">Номер телефона</string><string name="open_dialer">Открыть системную звонилку</string><string name="delete_digit">Удалить цифру</string>
 <string name="dial_note">Вызов откроется в твоём приложении «Телефон» по умолчанию.</string>
 <string name="rules_title">Защита от звонков</string><string name="rules_note">Фильтруй входящие по своим спискам и включай предупреждения из дополнительных источников.</string>
 <string name="ftc_source_title">Жалобы на звонки · FTC</string>
-<string name="ftc_source_note">Открытые жалобы из США для номеров +1. Данные обновляются при открытии AureDial. Вызовы и контакты остаются на устройстве.</string>
+<string name="ftc_source_note">Открытые жалобы из США для номеров +1. Данные обновляются при открытии приложения. Вызовы и контакты остаются на устройстве.</string>
 <string name="ftc_source_link">Источник данных FTC</string>
 <string name="ftc_refresh">Обновить данные FTC</string>
 <string name="ftc_updating">Загрузка жалоб…</string>
@@ -13,7 +12,7 @@
 <string name="ftc_snapshot">Номеров с жалобами · %1$d · данные по %2$s</string>
 <string name="ftc_expired">Данные FTC от %1$s устарели</string>
 <string name="ftc_update_failed">Не удалось обновить данные FTC</string>
-<string name="ftc_warning_note">FTC публикует непроверенные жалобы. При совпадении AureDial показывает предупреждение и пропускает звонок.</string>
+<string name="ftc_warning_note">FTC публикует непроверенные жалобы. При совпадении приложение показывает предупреждение и пропускает звонок.</string>
 <string name="ftc_contacts_needed">Разреши доступ к контактам, чтобы видеть предупреждения для несохранённых номеров.</string>
 <string name="ftc_call_warning">Жалобы на спам · FTC</string>
 <string name="role_missing">Роль фильтрации не предоставлена</string><string name="role_granted">Роль фильтрации предоставлена</string><string name="request_role">Предоставить роль фильтрации</string>
@@ -50,7 +49,7 @@
 <string name="announce_caller">Входящий звонок. %1$s</string>
 <string name="announce_enabled">Озвучивать абонента</string>
 <string name="announce_limit">Диктор озвучивает абонента во время звонка, даже если открыто другое приложение. Нужен офлайн-голос. Действуют беззвучный режим и «Не беспокоить».</string>
-<string name="default_note">Назначь AureDial приложением «Телефон» по умолчанию, чтобы принимать вызовы здесь.</string>
+<string name="default_note">Назначь «Звонки» приложением для вызовов по умолчанию.</string>
 <string name="set_default">Назначить основной звонилкой</string>
 <string name="permissions">Разрешения</string>
 <string name="notifications">Включить уведомления</string>
@@ -69,7 +68,7 @@
 <string name="edit_contact">Изменить контакт</string>
 <string name="save_contact">Сохранить контакт</string>
 <string name="confirm_block">Заблокировать номер?</string>
-<string name="confirm_block_note">Чтобы правило действовало, включи фильтрацию и назначь AureDial фильтром звонков.</string>
+<string name="confirm_block_note">Чтобы правило действовало, включи фильтрацию и назначь приложение «Звонки» фильтром вызовов.</string>
 <string name="block_saved">Номер добавлен в список блокировки.</string>
 <string name="keypad_letters">АБВГ|ДЕЖЗ|ИЙКЛ|МНОП|РСТУ|ФХЦЧ|ШЩЪЫ|ЬЭЮЯ</string>
 <string name="voice_interrupted">Озвучивание остановлено из-за изменения аудиовыхода или состояния звонка.</string>
@@ -83,7 +82,7 @@
 <string name="call_alerts_needed">Разреши уведомления, чтобы «Принять» и «Отклонить» появлялись поверх других приложений.</string>
 <string name="call_channel_needed">Включи уведомления входящих вызовов и их показ во всплывающем окне.</string>
 <string name="call_full_screen_needed">Разреши полноэкранные уведомления, чтобы окно ответа открывалось на экране блокировки.</string>
-<string name="call_setup_ready">AureDial назначен звонилкой. Уведомления о звонках включены.</string>
+<string name="call_setup_ready">Приложение «Звонки» выбрано для вызовов. Уведомления о звонках включены.</string>
 <string name="incoming_call_settings">Уведомления входящих</string>
 <string name="call_identity_permissions">Разрешить доступ к контактам и данным SIM</string>
 <string name="open_call">К разговору</string>
@@ -163,7 +162,7 @@
     <string name="recording_exported">Аудиофайл экспортирован</string>
     <string name="recording_delete">Удалить запись</string>
     <string name="recording_delete_confirm">Удалить эту запись?</string>
-    <string name="recording_delete_note">Копия в AureDial будет удалена.</string>
+    <string name="recording_delete_note">Копия в приложении будет удалена.</string>
     <string name="recording_import_error">Не удалось импортировать аудиофайл. Проверь формат и свободное место.</string>
     <string name="recording_play_error">Не удалось воспроизвести запись.</string>
     <string name="recording_export_error">Не удалось экспортировать запись.</string>
