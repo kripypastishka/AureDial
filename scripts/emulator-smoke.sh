@@ -64,9 +64,12 @@ except ET.ParseError:
 matching = [
     node for node in root.iter("node")
     if node.get("package") == sys.argv[3]
-    and any(
-        sys.argv[2] == value or sys.argv[2] in re.split(r", |\n", value or "")
-        for value in (node.get("text"), node.get("content-desc"))
+    and (
+        sys.argv[2] == (node.get("resource-id") or "").rsplit("/", 1)[-1]
+        or any(
+            sys.argv[2] == value or sys.argv[2] in re.split(r", |\n", value or "")
+            for value in (node.get("text"), node.get("content-desc"))
+        )
     )
 ]
 for node in sorted(matching, key=lambda node: node.get("clickable") != "true"):
@@ -180,6 +183,50 @@ else
     keypad_passed=false
 fi
 
+# Check the panel before the dialer role can grant contacts or phone access.
+permission_choice() {
+    ui_node "$1" true com.google.android.permissioncontroller ||
+        ui_node "$1" true com.android.permissioncontroller
+}
+
+identity_granted() {
+    dump_ui &&
+        [[ $(awk -F 'text="Access granted"' '{matches += NF - 1} END {print matches + 0}' "$output/ui.xml") -ge 2 ]]
+}
+
+adb shell am force-stop "$package"
+adb shell am start -W -n "$package/.MainActivity"
+retry 30 ui_node "Settings" true
+retry 30 ui_node "Incoming call setup" true
+retry 30 ui_node "Contacts and SIM" true
+retry 30 ui_node "Contact and SIM access"
+retry 30 ui_node "Allow contacts" true
+retry 30 permission_choice permission_allow_button
+retry 30 ui_node "Access granted"
+
+# After two refusals, Android no longer shows this permission prompt.
+for attempt in 1 2; do
+    retry 30 ui_node "Allow SIM information" true
+    retry 30 permission_choice permission_deny_button
+done
+retry 30 ui_node "Change in Android settings"
+capture contact-sim-access-denied
+retry 30 ui_node "Manage permissions in Android" true
+retry 30 ui_node "AureDial" false com.android.settings
+retry 30 ui_node "Permissions" false com.android.settings
+adb shell pm clear-permission-flags "$package" android.permission.READ_PHONE_STATE user-set user-fixed
+adb shell pm grant "$package" android.permission.READ_PHONE_STATE
+adb shell input keyevent KEYCODE_BACK
+retry 30 ui_node "Contact and SIM access"
+retry 30 identity_granted
+capture contact-sim-access-granted
+retry 30 ui_node "Close" true
+retry 30 ui_node "Contacts and SIM" true
+retry 30 identity_granted
+echo "PASS: Contacts and SIM opens with denied or granted permissions and refreshes after Android settings"
+
+adb shell am force-stop "$package"
+adb shell am start -W -n "$package/.MainActivity"
 adb shell cmd role add-role-holder --user 0 android.app.role.DIALER "$package"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 install_voice_fixture

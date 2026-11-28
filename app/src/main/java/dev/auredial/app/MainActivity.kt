@@ -55,7 +55,16 @@ class MainActivity : ComponentActivity() {
     private class DialRequest(val number: String)
     private var externalDial by mutableStateOf<DialRequest?>(null)
     private val roleRequest=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){refresh()}
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        getPreferences(MODE_PRIVATE).edit {
+            for (permission in IdentityPermission.entries) {
+                result[permission.permission]?.let { granted ->
+                    putBoolean(identityDeniedKey(permission), !granted)
+                }
+            }
+        }
+        refresh()
+    }
     private val setupNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     private var callSetup by mutableStateOf(CallSetup.DEFAULT_APP)
     private var lastPresentedCall: String? = null
@@ -79,9 +88,30 @@ class MainActivity : ComponentActivity() {
     private fun openSetting(action: String, configure: Intent.() -> Unit = {}) {
         val destination = Intent(action).apply(configure)
         if (runCatching { startActivity(destination) }.isFailure) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ("package:" + packageName).toUri()))
+            openAppDetails()
         }
     }
+
+    private fun identityDeniedKey(permission: IdentityPermission) = "identity_denied_" + permission.permission
+
+    private fun identityAccess(permission: IdentityPermission): IdentityAccess {
+        val name = permission.permission
+        return when {
+            hasPermission(name) -> IdentityAccess.GRANTED
+            shouldShowRequestPermissionRationale(name) -> IdentityAccess.REQUEST
+            getPreferences(MODE_PRIVATE).getBoolean(identityDeniedKey(permission), false) -> IdentityAccess.SETTINGS
+            else -> IdentityAccess.REQUEST
+        }
+    }
+
+    private fun requestIdentityAccess(permission: IdentityPermission) {
+        if (identityAccess(permission) == IdentityAccess.REQUEST) permissions.launch(arrayOf(permission.permission))
+        else refresh()
+    }
+
+    private fun openAppDetails(): Boolean = runCatching {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }.isSuccess
 
     private fun configureCalls(step: CallSetup) {
         when (step) {
@@ -254,8 +284,12 @@ class MainActivity : ComponentActivity() {
                                     subpage = HomePage.RECORDING
                                 },
                             )
-                            HomePage.CALLS -> CallSetupPage(setup, back, ::configureCalls) {
-                                permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE))
+                            HomePage.CALLS -> {
+                                val access = remember(revision) { IdentityPermission.entries.associateWith(::identityAccess) }
+                                CallSetupPage(
+                                    setup, back, ::configureCalls, access, ::requestIdentityAccess,
+                                    openPermissions = { if (!openAppDetails()) notify(R.string.action_failed) },
+                                )
                             }
                             HomePage.VOICE -> VoicePage(back, ::notify)
                             HomePage.RECORDING -> RecordingPage(back, recordingLink, inCall, ::notify)

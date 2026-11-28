@@ -1,4 +1,4 @@
-# AureDial 0.3.0-beta02
+# AureDial 0.3.0-beta03
 
 ## Интерфейс
 
@@ -33,6 +33,10 @@ Phone by Google использует собственный Call Screen, реп�
 - [Phone by Google — запись](https://support.google.com/phoneapp/answer/9803950)
 - [Phone by Google — определитель, защита и диктор](https://support.google.com/phoneapp/answer/3459196)
 - [Android — доступ к звуку телефонного вызова](https://developer.android.com/media/platform/sharing-audio-input)
+
+## Разрешения для контактов и SIM
+
+В разделе «Настройки → Приём звонков → Контакты и SIM» можно проверить два разрешения по отдельности. При необходимости доступ запрашивается из соответствующей карточки. Кнопка управления разрешениями открывает сведения о приложении в Android, а панель обновляет состояние после возврата.
 
 ## Записи и совместимость
 
