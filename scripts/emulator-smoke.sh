@@ -348,7 +348,7 @@ retry 30 ui_node "Export audio" true
 if ui_node "Show roots" true "$docs"; then
     retry 25 ui_node "Downloads" true "$docs"
 fi
-retry 30 ui_node "Save" true "$docs"
+retry 30 ui_node "SAVE" true "$docs"
 retry 30 ui_node "Audio exported"
 exported=$(adb shell 'ls -1 /sdcard/Download' | tr -d '\r' | awk '/auredial-archive-fixture/ && $0 != "auredial-archive-fixture.wav" {print; exit}')
 test -n "$exported"
