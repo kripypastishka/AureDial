@@ -202,7 +202,7 @@ internal fun CallStatusBar(label: String, connected: Boolean, call: CallView) {
 @Composable
 internal fun CallIdentity(call: CallView, ringing: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val warning = call.verificationFailed
+    val warning = call.verificationFailed || call.ftcWarning
     val accent = if (warning) scheme.error else scheme.primary
     val name = call.name ?: if (ringing) null else call.number
     val title = name ?: stringResource(R.string.unknown_caller)
@@ -225,11 +225,15 @@ internal fun CallIdentity(call: CallView, ringing: Boolean) {
                 val number = call.number?.takeIf { it != title }
                 val metadata = listOfNotNull(number, call.accountLabel).joinToString(" · ")
                 if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (warning) {
+                if (call.verificationFailed) {
                     AureBadge(stringResource(R.string.number_verification_failed), R.drawable.aure_shield_alert,
                         color = scheme.errorContainer, ink = scheme.onErrorContainer)
                 } else if (call.fromContacts) {
                     AureBadge(stringResource(R.string.from_contacts), R.drawable.aure_shield_check)
+                }
+                if (call.ftcWarning) {
+                    AureBadge(stringResource(R.string.ftc_call_warning), R.drawable.aure_shield_alert,
+                        color = scheme.errorContainer, ink = scheme.onErrorContainer)
                 }
             }
         }

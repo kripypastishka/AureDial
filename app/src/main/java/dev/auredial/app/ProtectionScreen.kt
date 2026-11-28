@@ -1,5 +1,6 @@
 package dev.auredial.app
 
+import android.Manifest
 import android.os.Build
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -13,10 +14,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.auredial.domain.Rules
+import dev.auredial.domain.isFtcPublicationFresh
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +94,7 @@ internal fun ProtectionPage(store: RuleStore, held: Boolean, requestRole: () -> 
                 }
             }
         }
+        item(key = "ftc") { FtcSourceCard() }
         if (current != null) {
             item(key = "switches") {
                 AureCard {
@@ -154,6 +159,50 @@ internal fun ProtectionPage(store: RuleStore, held: Boolean, requestRole: () -> 
                             })
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FtcSourceCard() {
+    val context = LocalContext.current
+    val uri = LocalUriHandler.current
+    val status by FtcSpamStore.status.collectAsStateWithLifecycle()
+    val date = status.published
+    val fresh = date != null && isFtcPublicationFresh(date, FtcSpamStore.today())
+    AureCard {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SettingsSwitch(
+                R.string.ftc_source_title, status.enabled, enabled = status.ready,
+                subtitle = stringResource(R.string.ftc_source_note),
+            ) { FtcSpamStore.enable(context, it) }
+            if (status.enabled) {
+                if (status.syncing) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.ftc_updating), style = MaterialTheme.typography.bodyMedium)
+                }
+                val summary = when {
+                    date == null -> stringResource(R.string.ftc_no_data)
+                    fresh -> stringResource(R.string.ftc_snapshot, status.size, date.toString())
+                    else -> stringResource(R.string.ftc_expired, date.toString())
+                }
+                Text(summary, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ftc_warning_note), style = MaterialTheme.typography.bodyMedium)
+                if (!context.hasPermission(Manifest.permission.READ_CONTACTS)) {
+                    Text(stringResource(R.string.ftc_contacts_needed), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (status.failed) {
+                    Text(stringResource(R.string.ftc_update_failed), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+                AureAction(
+                    stringResource(R.string.ftc_refresh), { FtcSpamStore.refresh(context, force = true) },
+                    Modifier.fillMaxWidth(), enabled = !status.syncing,
+                )
+            }
+            TextButton(onClick = { runCatching { uri.openUri(FTC_LISTING_URL) } }) {
+                Text(stringResource(R.string.ftc_source_link))
             }
         }
     }

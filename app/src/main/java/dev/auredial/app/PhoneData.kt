@@ -125,12 +125,17 @@ internal fun contactMatch(
     } ?: ContactMatch.UNKNOWN
 }
 
-internal fun lookupContactName(context: Context, number: String): String? {
-    if (!context.hasPermission(Manifest.permission.READ_CONTACTS)) return null
+internal data class ContactIdentity(val name: String? = null, val match: ContactMatch = ContactMatch.UNKNOWN)
+
+internal fun lookupContactIdentity(context: Context, number: String): ContactIdentity {
+    if (!context.hasPermission(Manifest.permission.READ_CONTACTS)) return ContactIdentity()
     val lookup = contactLookupUri(number)
     return context.contentResolver.query(
         lookup, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null,
-    )?.use { if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null }
+    )?.use {
+        if (it.moveToFirst()) ContactIdentity(it.getString(0)?.takeIf(String::isNotBlank), ContactMatch.SAVED)
+        else ContactIdentity(match = ContactMatch.NOT_SAVED)
+    } ?: ContactIdentity()
 }
 
 private fun contactLookupUri(number: String): Uri =

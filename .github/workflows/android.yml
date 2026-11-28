@@ -31,7 +31,8 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$tools/apksigner" verify "$apk"
           "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/apk-permissions.txt"
-          if grep -Eq "android.permission.(CAPTURE_AUDIO_OUTPUT|RECORD_AUDIO|INTERNET|MANAGE_OWN_CALLS)'$" "$RUNNER_TEMP/apk-permissions.txt"; then
+          grep -Fq "android.permission.INTERNET'" "$RUNNER_TEMP/apk-permissions.txt"
+          if grep -Eq "android.permission.(CAPTURE_AUDIO_OUTPUT|RECORD_AUDIO|MANAGE_OWN_CALLS)'$" "$RUNNER_TEMP/apk-permissions.txt"; then
             cat "$RUNNER_TEMP/apk-permissions.txt"
             exit 1
           fi

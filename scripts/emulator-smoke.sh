@@ -223,9 +223,17 @@ retry 30 identity_granted
 echo "PASS: Contacts and SIM opens with denied or granted permissions and refreshes after Android settings"
 
 adb shell am force-stop "$package"
+published=$(adb shell date -u +%Y-%m-%d | tr -d '\r')
+downloaded=$(adb shell date +%s | tr -d '\r')
+adb shell run-as "$package" mkdir -p no_backup shared_prefs
+printf '%s\n%s000\n1\n+1%s\n' "$published" "$downloaded" "$number" |
+    adb shell -T "run-as $package sh -c 'cat > no_backup/ftc-spam-v1'"
+printf '<map><boolean name="enabled" value="true" /></map>\n' |
+    adb shell -T "run-as $package sh -c 'cat > shared_prefs/ftc_spam.xml'"
 adb shell am start -W -n "$package/.MainActivity"
 adb shell cmd role add-role-holder --user 0 android.app.role.DIALER "$package"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
+adb shell pm grant "$package" android.permission.READ_CONTACTS
 install_voice_fixture
 
 adb shell input keyevent KEYCODE_HOME
@@ -256,6 +264,7 @@ sleep 1
 adb emu gsm call "$number"
 retry 30 call_activity_resumed
 retry 30 ui_node "Decline"
+retry 30 ui_node "Spam complaints · FTC"
 capture incoming-locked
 retry 30 ui_node "Decline" true
 retry 30 call_ended
@@ -264,6 +273,13 @@ echo "PASS: a locked screen opens AureDial and Decline rejects the incoming call
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell am start -W -n "$package/.MainActivity"
+retry 30 ui_node "Protection" true
+retry 30 ui_scroll_to "FTC call complaints" true
+ftc_disabled() {
+    adb shell run-as "$package" cat shared_prefs/ftc_spam.xml | grep -Fq 'name="enabled" value="false"'
+}
+retry 15 ftc_disabled
+echo "PASS: cached FTC matches warn on an incoming call, and the source can be disabled"
 adb emu gsm call "$number"
 retry 30 call_activity_resumed
 retry 35 answer_call

@@ -321,6 +321,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        FtcSpamStore.refresh(applicationContext)
     }
 }
 
