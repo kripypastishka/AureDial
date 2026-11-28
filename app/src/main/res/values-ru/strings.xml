@@ -123,6 +123,16 @@
     <string name="setup_action_needed">Требуется настройка</string>
     <string name="identity_title">Контакты и SIM</string>
     <string name="identity_hint">Разрешения для имён абонентов и подписей SIM</string>
+    <string name="identity_access_title">Доступ к контактам и SIM</string>
+    <string name="identity_sim">Сведения о SIM</string>
+    <string name="identity_granted">Доступ разрешён</string>
+    <string name="identity_missing">Доступ не предоставлен</string>
+    <string name="identity_change_in_settings">Можно изменить в настройках Android</string>
+    <string name="identity_contacts_explanation">Показывает имя из контактов при входящем звонке.</string>
+    <string name="identity_sim_explanation">Показывает название SIM-карты, когда Android его передаёт.</string>
+    <string name="identity_allow_contacts">Разрешить доступ к контактам</string>
+    <string name="identity_allow_sim">Разрешить доступ к сведениям о SIM</string>
+    <string name="identity_android_settings">Управлять разрешениями Android</string>
     <string name="voice_sound_heading">Голос и язык</string>
     <string name="voice_timing_heading">Задержка и повторы</string>
     <string name="call_keypad">Клавиатура звонка</string>

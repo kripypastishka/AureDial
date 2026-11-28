@@ -19,8 +19,8 @@ android {
         applicationId = "dev.auredial.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.3.0-beta02"
+        versionCode = 8
+        versionName = "0.3.0-beta03"
     }
     buildFeatures { compose = true }
     bundle { language { enableSplit = false } }

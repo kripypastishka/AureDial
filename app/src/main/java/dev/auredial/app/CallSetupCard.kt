@@ -1,5 +1,7 @@
 package dev.auredial.app
 
+import android.Manifest
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -106,8 +108,35 @@ internal fun CallSetupCard(status: CallSetup, onAction: (CallSetup) -> Unit, sho
     }
 }
 
+internal enum class IdentityPermission(
+    val permission: String,
+    @field:StringRes val label: Int,
+    @field:StringRes val explanation: Int,
+    @field:StringRes val requestLabel: Int,
+    @field:DrawableRes val icon: Int,
+) {
+    CONTACTS(Manifest.permission.READ_CONTACTS, R.string.contacts,
+        R.string.identity_contacts_explanation, R.string.identity_allow_contacts, R.drawable.aure_person),
+    SIM(Manifest.permission.READ_PHONE_STATE, R.string.identity_sim,
+        R.string.identity_sim_explanation, R.string.identity_allow_sim, R.drawable.aure_sim),
+}
+
+internal enum class IdentityAccess(@field:StringRes val label: Int) {
+    GRANTED(R.string.identity_granted),
+    REQUEST(R.string.identity_missing),
+    SETTINGS(R.string.identity_change_in_settings),
+}
+
 @Composable
-internal fun CallSetupPage(status: CallSetup, back: () -> Unit, configure: (CallSetup) -> Unit, requestIdentity: () -> Unit) {
+internal fun CallSetupPage(
+    status: CallSetup,
+    back: () -> Unit,
+    configure: (CallSetup) -> Unit,
+    access: Map<IdentityPermission, IdentityAccess>,
+    requestIdentity: (IdentityPermission) -> Unit,
+    openPermissions: () -> Unit,
+) {
+    var showIdentity by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -115,9 +144,50 @@ internal fun CallSetupPage(status: CallSetup, back: () -> Unit, configure: (Call
         PageTop(stringResource(R.string.receive_calls_title), back)
         CallSetupCard(status, configure, showTitle = false)
         AureCard {
-            AureOption(stringResource(R.string.identity_title), R.drawable.aure_sim, requestIdentity,
+            AureOption(stringResource(R.string.identity_title), R.drawable.aure_sim, { showIdentity = true },
                 subtitle = stringResource(R.string.identity_hint))
         }
+    }
+    if (showIdentity) {
+        IdentitySheet(access, requestIdentity, openPermissions, onClose = { showIdentity = false })
+    }
+}
+
+@Composable
+private fun IdentitySheet(
+    access: Map<IdentityPermission, IdentityAccess>,
+    request: (IdentityPermission) -> Unit,
+    openPermissions: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    AureSheet(onClose) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.identity_access_title), style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f))
+            AureIconButton(R.drawable.aure_close, stringResource(R.string.close_details), onClose)
+        }
+        IdentityPermission.entries.forEach { permission ->
+            val state = access.getValue(permission)
+            AureCard {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AureGlyph(permission.icon, tint = scheme.primary)
+                        Text(stringResource(permission.label), style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(stringResource(state.label), style = MaterialTheme.typography.labelLarge,
+                        color = if (state == IdentityAccess.GRANTED) scheme.secondary else scheme.onSurface)
+                    Text(stringResource(permission.explanation), style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant)
+                    if (state == IdentityAccess.REQUEST) {
+                        AureAction(stringResource(permission.requestLabel), { request(permission) }, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+        AureAction(stringResource(R.string.identity_android_settings), openPermissions,
+            Modifier.fillMaxWidth(), R.drawable.aure_settings, color = scheme.surfaceContainer, ink = scheme.onSurface)
     }
 }
 

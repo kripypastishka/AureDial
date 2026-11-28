@@ -124,6 +124,16 @@
     <string name="setup_action_needed">Setup needed</string>
     <string name="identity_title">Contacts and SIM</string>
     <string name="identity_hint">Permissions for caller names and SIM labels</string>
+    <string name="identity_access_title">Contact and SIM access</string>
+    <string name="identity_sim">SIM information</string>
+    <string name="identity_granted">Access granted</string>
+    <string name="identity_missing">Access not granted</string>
+    <string name="identity_change_in_settings">Change in Android settings</string>
+    <string name="identity_contacts_explanation">Shows the name saved in your contacts when they call.</string>
+    <string name="identity_sim_explanation">Shows the SIM name when Android provides it.</string>
+    <string name="identity_allow_contacts">Allow contacts</string>
+    <string name="identity_allow_sim">Allow SIM information</string>
+    <string name="identity_android_settings">Manage permissions in Android</string>
     <string name="voice_sound_heading">Voice and language</string>
     <string name="voice_timing_heading">Timing and repeats</string>
     <string name="call_keypad">Call keypad</string>
