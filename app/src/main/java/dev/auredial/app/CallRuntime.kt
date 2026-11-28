@@ -45,7 +45,7 @@ data class CallView(val id: String, val name: String?, val number: String?, val 
                     val canHold: Boolean, val canMerge: Boolean, val connectedAt: Long, val verificationFailed: Boolean,
                     val accounts: List<Pair<PhoneAccountHandle, String>>,
                     val fromContacts: Boolean = false, val accountLabel: String? = null,
-                    val ftcWarning: Boolean = false)
+                    val ftcWarning: Boolean = false, val photo: ContactPhoto? = null)
 data class RouteView(val key: String, val name: String, val speaker: Boolean = false)
 data class CallUi(val calls: List<CallView> = emptyList(), val muted: Boolean = false,
                   val routes: List<RouteView> = emptyList(), val currentRoute: String? = null,
@@ -90,6 +90,7 @@ class AureInCallService : InCallService() {
     private class Entry(val call: Call, val id: String, val callback: Call.Callback) {
         var lookupNumber: String? = null
         var localName: String? = null
+        var photo: ContactPhoto? = null
         var ftcWarning: Boolean = false
         var lookupJob: Job? = null
         var account: PhoneAccountHandle? = null
@@ -198,6 +199,7 @@ class AureInCallService : InCallService() {
         entry.lookupJob?.cancel()
         entry.lookupNumber = number
         entry.localName = null
+        entry.photo = null
         entry.ftcWarning = false
         if (number == null) return
         val incoming = entry.call.details.callDirection == Call.Details.DIRECTION_INCOMING
@@ -211,6 +213,7 @@ class AureInCallService : InCallService() {
             }
             if (entries[entry.call] === entry && entry.lookupNumber == number) {
                 entry.localName = identity.name
+                entry.photo = identity.photo
                 entry.ftcWarning = warning
                 refresh()
             }
@@ -240,6 +243,9 @@ class AureInCallService : InCallService() {
             if (call.state == Call.STATE_SELECT_PHONE_ACCOUNT) callAccounts(details) else emptyList(),
             fromContacts = localName != null, accountLabel = entry.accountLabel,
             ftcWarning = entry.ftcWarning && localName == null && FtcSpamStore.status.value.enabled,
+            photo = entry.photo?.takeIf {
+                hasPermission(Manifest.permission.READ_CONTACTS) && (entry.localName == null || localName == entry.localName)
+            },
         )
     }
 

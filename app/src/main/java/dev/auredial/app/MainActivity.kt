@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private var lastPresentedCall: String? = null
 
     private fun refresh() {
+        ContactPhotos.invalidate()
         val roles = getSystemService(RoleManager::class.java)
         screening.value = roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
         dialer.value = isDialer()
@@ -302,7 +303,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         details?.let { row ->
-            NumberDetails(row, store, { details = null }, ::notify, onDial = {
+            NumberDetails(row, revision, store, { details = null }, ::notify, onDial = {
                 if (place(row.number)) details = null else notify(R.string.action_failed)
             }, openRecordings = {
                 details = null

@@ -138,7 +138,7 @@ internal fun DirectoryPage(
                     }
                 }
                 else -> items(visible, key = { it.key }, contentType = { "person" }) { row ->
-                    DirectoryRow(row, { onDetails(row) }, { onCall(row.number) })
+                    DirectoryRow(row, revision, { onDetails(row) }, { onCall(row.number) })
                 }
             }
         }
@@ -154,7 +154,22 @@ private fun directionGlyph(type: Int?) = when (type) {
 }
 
 @Composable
-private fun DirectoryRow(row: PhoneRow, open: () -> Unit, call: () -> Unit) {
+private fun rowPhoto(row: PhoneRow, revision: Int): ContactPhoto? {
+    if (row.callType == null) return row.photo
+    val context = LocalContext.current
+    if (row.number.isBlank() || !context.hasPermission(Manifest.permission.READ_CONTACTS)) return null
+    var photo by remember(row.number, row.name, revision) { mutableStateOf<ContactPhoto?>(null) }
+    LaunchedEffect(row.number, row.name, revision) {
+        photo = withContext(Dispatchers.IO) {
+            val contact = runCatching { lookupContactIdentity(context, row.number) }.getOrNull()
+            contact?.photo?.takeIf { row.name == null || row.name == contact.name }
+        }
+    }
+    return photo
+}
+
+@Composable
+private fun DirectoryRow(row: PhoneRow, revision: Int, open: () -> Unit, call: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val warning = row.callType == CallLog.Calls.MISSED_TYPE || row.callType == CallLog.Calls.BLOCKED_TYPE
     val title = row.name ?: row.number.ifBlank { stringResource(R.string.unknown_caller) }
@@ -171,6 +186,7 @@ private fun DirectoryRow(row: PhoneRow, open: () -> Unit, call: () -> Unit) {
             AureAvatar(
                 row.name, glyph = glyph, color = if (warning) scheme.errorContainer else scheme.secondaryContainer,
                 ink = if (warning) scheme.onErrorContainer else scheme.onSecondaryContainer,
+                photo = rowPhoto(row, revision),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -189,7 +205,7 @@ private fun DirectoryRow(row: PhoneRow, open: () -> Unit, call: () -> Unit) {
 
 @Composable
 internal fun NumberDetails(
-    row: PhoneRow, store: RuleStore, onDismiss: () -> Unit, notify: (Int) -> Unit, onDial: () -> Unit,
+    row: PhoneRow, revision: Int, store: RuleStore, onDismiss: () -> Unit, notify: (Int) -> Unit, onDial: () -> Unit,
     openRecordings: (RecordingLink) -> Unit,
 ) {
     val context = LocalContext.current
@@ -242,7 +258,7 @@ internal fun NumberDetails(
                         enabled = !saving, color = scheme.surfaceContainer, ink = scheme.onSurface)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AureAvatar(row.name, size = 62.dp)
+                        AureAvatar(row.name, size = 62.dp, photo = rowPhoto(row, revision), preferFullSize = true)
                         Column(Modifier.weight(1f)) {
                             Text(row.name ?: row.number.ifBlank { stringResource(R.string.unknown_caller) },
                                 style = MaterialTheme.typography.headlineSmall)

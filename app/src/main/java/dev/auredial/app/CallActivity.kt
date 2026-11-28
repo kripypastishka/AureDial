@@ -218,6 +218,7 @@ internal fun CallIdentity(call: CallView, ringing: Boolean) {
                     glyph = if (warning) R.drawable.aure_shield_alert else R.drawable.aure_person,
                     color = if (warning) scheme.errorContainer else scheme.primaryContainer,
                     ink = if (warning) scheme.onErrorContainer else scheme.onPrimaryContainer,
+                    photo = call.photo, preferFullSize = true,
                 )
                 Spacer(Modifier.height(17.dp))
                 Text(title, style = MaterialTheme.typography.displaySmall,

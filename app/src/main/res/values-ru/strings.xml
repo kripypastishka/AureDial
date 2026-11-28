@@ -88,6 +88,7 @@
 <string name="call_identity_permissions">Разрешить доступ к контактам и данным SIM</string>
 <string name="open_call">К разговору</string>
 <string name="from_contacts">Из контактов</string>
+<string name="contact_photo">Фото контакта</string>
 <string name="other_call">Другой вызов · %1$s</string>
 <string name="all_contacts">Все контакты</string>
 <string name="install_voice">Установить офлайн-голос</string>

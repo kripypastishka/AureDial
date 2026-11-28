@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -30,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -221,13 +224,19 @@ internal fun AureAvatar(
     @DrawableRes glyph: Int = R.drawable.aure_person,
     color: Color = MaterialTheme.colorScheme.primaryContainer,
     ink: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    photo: ContactPhoto? = null,
+    preferFullSize: Boolean = false,
 ) {
     val initials = remember(name) {
         name.orEmpty().trim().split(' ').filter(String::isNotBlank)
             .take(2).joinToString("") { it.take(1).uppercase() }
     }
+    val bitmap = photo?.let { ContactPhotos.rememberBitmap(it, size, preferFullSize) }
     Box(modifier.size(size).clip(AureShapes.medium).background(color), contentAlignment = Alignment.Center) {
-        if (initials.isBlank()) AureGlyph(glyph, size = size * 0.49f, tint = ink)
+        if (bitmap != null) Image(
+            bitmap, stringResource(R.string.contact_photo), Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+        )
+        else if (initials.isBlank()) AureGlyph(glyph, size = size * 0.49f, tint = ink)
         else Text(initials, color = ink, style = MaterialTheme.typography.titleMedium)
     }
 }
