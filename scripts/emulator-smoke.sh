@@ -64,12 +64,9 @@ except ET.ParseError:
 matching = [
     node for node in root.iter("node")
     if node.get("package") == sys.argv[3]
-    and (
-        sys.argv[2] == (node.get("resource-id") or "").rsplit("/", 1)[-1]
-        or any(
-            sys.argv[2] == value or sys.argv[2] in re.split(r", |\n", value or "")
-            for value in (node.get("text"), node.get("content-desc"))
-        )
+    and any(
+        sys.argv[2] == value or sys.argv[2] in re.split(r", |\n", value or "")
+        for value in (node.get("text"), node.get("content-desc"))
     )
 ]
 for node in sorted(matching, key=lambda node: node.get("clickable") != "true"):
@@ -201,13 +198,13 @@ retry 30 ui_node "Incoming call setup" true
 retry 30 ui_node "Contacts and SIM" true
 retry 30 ui_node "Contact and SIM access"
 retry 30 ui_node "Allow contacts" true
-retry 30 permission_choice permission_allow_button
+retry 30 permission_choice "Allow"
 retry 30 ui_node "Access granted"
 
 # After two refusals, Android no longer shows this permission prompt.
 for attempt in 1 2; do
     retry 30 ui_node "Allow SIM information" true
-    retry 30 permission_choice permission_deny_button
+    retry 30 permission_choice "Don’t allow"
 done
 retry 30 ui_node "Change in Android settings"
 capture contact-sim-access-denied
