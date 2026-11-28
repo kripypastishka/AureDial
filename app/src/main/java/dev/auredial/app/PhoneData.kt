@@ -27,6 +27,7 @@ data class PhoneRow(
     val callType: Int? = null,
     val callDate: Long? = null,
     val durationSeconds: Long = 0,
+    val photo: ContactPhoto? = null,
 )
 
 internal fun Context.hasPermission(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -76,7 +77,8 @@ private fun readContacts(context: Context): List<PhoneRow> {
     val phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
     val projection = arrayOf(ContactsContract.CommonDataKinds.Phone._ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
         ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.Contacts.STARRED,
-        ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+        ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+        ContactsContract.Contacts.PHOTO_THUMBNAIL_URI, ContactsContract.Contacts.PHOTO_URI)
     return context.contentResolver.query(
         phone, projection, null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
     )?.use { cursor ->
@@ -85,7 +87,8 @@ private fun readContacts(context: Context): List<PhoneRow> {
                 val number = cursor.getString(2)?.takeIf(String::isNotBlank) ?: continue
                 val contactUri = ContactsContract.Contacts.getLookupUri(cursor.getLong(5), cursor.getString(4))
                 add(PhoneRow("contact-" + cursor.getLong(0), cursor.getString(1)?.takeIf(String::isNotBlank),
-                    number, cursor.getInt(3) != 0, contactUri = contactUri))
+                    number, cursor.getInt(3) != 0, contactUri = contactUri,
+                    photo = ContactPhoto.fromProvider(cursor.getString(6), cursor.getString(7))))
             }
         }
     }.orEmpty()
@@ -125,15 +128,27 @@ internal fun contactMatch(
     } ?: ContactMatch.UNKNOWN
 }
 
-internal data class ContactIdentity(val name: String? = null, val match: ContactMatch = ContactMatch.UNKNOWN)
+internal data class ContactIdentity(
+    val name: String? = null,
+    val match: ContactMatch = ContactMatch.UNKNOWN,
+    val photo: ContactPhoto? = null,
+)
 
 internal fun lookupContactIdentity(context: Context, number: String): ContactIdentity {
     if (!context.hasPermission(Manifest.permission.READ_CONTACTS)) return ContactIdentity()
     val lookup = contactLookupUri(number)
+    val projection = arrayOf(
+        ContactsContract.PhoneLookup.DISPLAY_NAME,
+        ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI,
+        ContactsContract.PhoneLookup.PHOTO_URI,
+    )
     return context.contentResolver.query(
-        lookup, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null,
+        lookup, projection, null, null, null,
     )?.use {
-        if (it.moveToFirst()) ContactIdentity(it.getString(0)?.takeIf(String::isNotBlank), ContactMatch.SAVED)
+        if (it.moveToFirst()) ContactIdentity(
+            it.getString(0)?.takeIf(String::isNotBlank), ContactMatch.SAVED,
+            ContactPhoto.fromProvider(it.getString(1), it.getString(2)),
+        )
         else ContactIdentity(match = ContactMatch.NOT_SAVED)
     } ?: ContactIdentity()
 }

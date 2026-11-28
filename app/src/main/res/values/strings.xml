@@ -89,6 +89,7 @@
 <string name="call_identity_permissions">Allow contacts and SIM details</string>
 <string name="open_call">Back to call</string>
 <string name="from_contacts">From contacts</string>
+<string name="contact_photo">Contact photo</string>
 <string name="other_call">Other call · %1$s</string>
 <string name="all_contacts">All contacts</string>
 <string name="install_voice">Install offline voice</string>

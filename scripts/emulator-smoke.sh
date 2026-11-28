@@ -4,6 +4,7 @@ set -euo pipefail
 apk=${1:-app/build/outputs/apk/debug/app-debug.apk}
 package=dev.auredial.app
 number=2025550123
+contact_number=2025550188
 output=$(mktemp -d)
 fixture=scripts/fixtures/tts
 
@@ -11,7 +12,7 @@ adb() {
     command adb -e "$@"
 }
 
-trap 'adb emu gsm cancel "$number" >/dev/null 2>&1 || true; adb shell settings delete secure tts_default_synth >/dev/null 2>&1 || true; rm -rf "$output"' EXIT
+trap 'adb emu gsm cancel "$number" >/dev/null 2>&1 || true; adb emu gsm cancel "$contact_number" >/dev/null 2>&1 || true; adb shell settings delete secure tts_default_synth >/dev/null 2>&1 || true; rm -rf "$output"' EXIT
 
 retry() {
     local timeout_seconds=$1 deadline=$((SECONDS + $1))
@@ -352,9 +353,12 @@ retry 30 ui_node "Contacts" true
 retry 30 ui_node "All contacts"
 retry 30 ui_node "Atlas Support"
 retry 30 ui_node "Mira Chen"
+retry 30 ui_node "AS"
+retry 30 ui_node "Contact photo"
 capture contacts
 retry 30 ui_node "Favorites" true
 retry 30 ui_node "Mira Chen"
+retry 30 ui_node "Contact photo"
 if ui_node "Atlas Support"; then
     echo "Non-favorite contact shown in Favorites" >&2
     exit 1
@@ -363,6 +367,7 @@ capture favorites
 retry 30 ui_node "Mira Chen" true
 retry 30 ui_node "Send message"
 retry 30 ui_node "Edit contact"
+retry 30 ui_node "Contact photo"
 capture number-details
 retry 30 ui_node "Block" true
 retry 30 ui_node "Block this number?"
@@ -376,7 +381,7 @@ retry 30 ui_scroll_to "+12025550188"
 capture blocked-numbers
 retry 30 ui_scroll_to "Remove +12025550188" true
 retry 30 ui_scroll_to "No entries"
-echo "PASS: favorites, number details and block-list changes"
+echo "PASS: contact photo in the directory, favorites and number details; initials for a contact without a photo; block-list changes"
 
 retry 30 ui_node "Dial" true
 for digit in 6 4 7 2; do
@@ -464,16 +469,21 @@ retry 30 ui_node "Все контакты"
 capture contacts-ru-large
 echo "PASS: the Russian app locale, dark theme and larger text"
 
-adb emu gsm call "$number"
+adb emu gsm call "$contact_number"
 retry 30 call_activity_resumed
 retry 30 ui_node "Входящий звонок"
+retry 30 ui_node "Mira Chen"
+retry 30 ui_node "Фото контакта"
 capture incoming-ru
 retry 30 ui_node "Принять" true
 retry 30 ui_node "Разговор"
+retry 30 ui_node "Фото контакта"
 capture connected-ru
 retry 30 ui_node "Завершить" true
 retry 30 call_ended
-echo "PASS: a Russian incoming call can be answered and ended with large text and motion enabled"
+retry 30 ui_node "Недавние" true
+retry 30 ui_node "Фото контакта"
+echo "PASS: a saved caller's photo appears while ringing, during a call and in recents with large text and motion enabled"
 
 adb shell logcat -d -b crash > "$output/crashes.txt"
 if grep -Fq "Process: $package," "$output/crashes.txt"; then
