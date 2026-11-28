@@ -4,7 +4,19 @@
 <string name="dial">Dial</string><string name="protect">Protection</string>
 <string name="phone_number">Phone number</string><string name="open_dialer">Open system dialer</string><string name="delete_digit">Delete digit</string>
 <string name="dial_note">Calls are opened in your default phone app.</string>
-<string name="rules_title">Call protection</string><string name="rules_note">Filter incoming calls with your own lists. AureDial uses no online spam database.</string>
+<string name="rules_title">Call protection</string><string name="rules_note">Filter incoming calls with your own lists and show warnings from optional sources.</string>
+<string name="ftc_source_title">FTC call complaints</string>
+<string name="ftc_source_note">Public US complaints for +1 numbers. Updates download when you open AureDial. Your calls and contacts stay on this device.</string>
+<string name="ftc_source_link">FTC data source</string>
+<string name="ftc_refresh">Update FTC data</string>
+<string name="ftc_updating">Downloading complaints…</string>
+<string name="ftc_no_data">No FTC data available yet</string>
+<string name="ftc_snapshot">Numbers flagged · %1$d · data through %2$s</string>
+<string name="ftc_expired">FTC data from %1$s has expired</string>
+<string name="ftc_update_failed">Couldn’t update FTC data</string>
+<string name="ftc_warning_note">FTC publishes unverified complaints. Matches display a warning and still ring.</string>
+<string name="ftc_contacts_needed">Allow Contacts access to show warnings for unsaved numbers.</string>
+<string name="ftc_call_warning">Spam complaints · FTC</string>
 <string name="role_missing">Screening role not granted</string><string name="role_granted">Screening role granted</string><string name="request_role">Grant screening role</string>
 <string name="enable_rules">Enable call filtering</string><string name="international_number">Phone number (+ country code preferred)</string><string name="allow">Allow</string><string name="block">Block</string><string name="remove">Remove</string><string name="allow_list">Allowed numbers</string><string name="block_list">Blocked numbers</string><string name="empty_list">No entries</string>
 <string name="invalid_number">Enter the full phone number with its + country code.</string><string name="save_error">Unable to save settings.</string><string name="action_failed">System action unavailable.</string>

@@ -10,6 +10,7 @@ import android.app.Person
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +26,7 @@ import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import dev.auredial.domain.AnnouncementAction
 import dev.auredial.domain.AnnouncementSession
+import dev.auredial.domain.ContactMatch
 import dev.auredial.domain.speakerIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,8 @@ import java.util.UUID
 data class CallView(val id: String, val name: String?, val number: String?, val state: Int,
                     val canHold: Boolean, val canMerge: Boolean, val connectedAt: Long, val verificationFailed: Boolean,
                     val accounts: List<Pair<PhoneAccountHandle, String>>,
-                    val fromContacts: Boolean = false, val accountLabel: String? = null)
+                    val fromContacts: Boolean = false, val accountLabel: String? = null,
+                    val ftcWarning: Boolean = false)
 data class RouteView(val key: String, val name: String, val speaker: Boolean = false)
 data class CallUi(val calls: List<CallView> = emptyList(), val muted: Boolean = false,
                   val routes: List<RouteView> = emptyList(), val currentRoute: String? = null,
@@ -87,6 +90,7 @@ class AureInCallService : InCallService() {
     private class Entry(val call: Call, val id: String, val callback: Call.Callback) {
         var lookupNumber: String? = null
         var localName: String? = null
+        var ftcWarning: Boolean = false
         var lookupJob: Job? = null
         var account: PhoneAccountHandle? = null
         var accountLabel: String? = null
@@ -194,13 +198,20 @@ class AureInCallService : InCallService() {
         entry.lookupJob?.cancel()
         entry.lookupNumber = number
         entry.localName = null
+        entry.ftcWarning = false
         if (number == null) return
+        val incoming = entry.call.details.callDirection == Call.Details.DIRECTION_INCOMING
         entry.lookupJob = scope.launch {
-            val name = withContext(Dispatchers.IO) {
-                runCatching { lookupContactName(this@AureInCallService, number) }.getOrNull()
+            val (identity, warning) = withContext(Dispatchers.IO) {
+                val identity = runCatching { lookupContactIdentity(this@AureInCallService, number) }
+                    .getOrDefault(ContactIdentity())
+                val warned = incoming && identity.match == ContactMatch.NOT_SAVED &&
+                    runCatching { FtcSpamStore.warns(this@AureInCallService, number) }.getOrDefault(false)
+                identity to warned
             }
             if (entries[entry.call] === entry && entry.lookupNumber == number) {
-                entry.localName = name
+                entry.localName = identity.name
+                entry.ftcWarning = warning
                 refresh()
             }
         }
@@ -228,6 +239,7 @@ class AureInCallService : InCallService() {
             details.connectTimeMillis, number != null && details.failedVerification(),
             if (call.state == Call.STATE_SELECT_PHONE_ACCOUNT) callAccounts(details) else emptyList(),
             fromContacts = localName != null, accountLabel = entry.accountLabel,
+            ftcWarning = entry.ftcWarning && localName == null && FtcSpamStore.status.value.enabled,
         )
     }
 
@@ -242,7 +254,7 @@ class AureInCallService : InCallService() {
         updateNotification()
         maybeAnnounce()
     }
-    private data class NotificationKey(val id: String, val state: Int, val title: String)
+    private data class NotificationKey(val id: String, val state: Int, val title: String, val ftcWarning: Boolean)
     private var notificationKey: NotificationKey? = null
     private fun pending(id: String, command: String): PendingIntent = PendingIntent.getBroadcast(this,0,
         Intent(this,CallActionReceiver::class.java).setData("auredial://call/$id/$command".toUri())
@@ -267,7 +279,8 @@ class AureInCallService : InCallService() {
         val call = view(entry)
         val incoming = isIncomingRinging(call.state)
         val title = call.name ?: call.number ?: getString(R.string.unknown_caller)
-        val key = NotificationKey(call.id, call.state, title)
+        val ftcWarning = incoming && call.ftcWarning
+        val key = NotificationKey(call.id, call.state, title, ftcWarning)
         if (!manager.areNotificationsEnabled() || notificationKey == key) return
         val newIncoming = incoming && ringingNotificationId != call.id
         val open = PendingIntent.getActivity(this, CALL_NOTIFICATION_ID, callScreenIntent(this),
@@ -275,7 +288,11 @@ class AureInCallService : InCallService() {
         val builder = Notification.Builder(this, if (incoming) incomingChannel else ongoingChannel)
             .setSmallIcon(R.drawable.aure_notify)
             .setContentTitle(title)
-            .setContentText(getString(if (incoming) R.string.incoming_call else R.string.ongoing_call))
+            .setContentText(getString(when {
+                ftcWarning -> R.string.ftc_call_warning
+                incoming -> R.string.incoming_call
+                else -> R.string.ongoing_call
+            }))
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true)
@@ -283,8 +300,14 @@ class AureInCallService : InCallService() {
             .setOnlyAlertOnce(!newIncoming)
         if (Build.VERSION.SDK_INT >= 31) {
             val person = Person.Builder().setName(title).build()
-            builder.setStyle(if (incoming) Notification.CallStyle.forIncomingCall(person, pending(call.id, "reject"), answerAndOpenCall(call.id))
-                else Notification.CallStyle.forOngoingCall(person, pending(call.id, "end")))
+            val style = if (incoming) Notification.CallStyle.forIncomingCall(
+                person, pending(call.id, "reject"), answerAndOpenCall(call.id),
+            ) else Notification.CallStyle.forOngoingCall(person, pending(call.id, "end"))
+            if (ftcWarning) {
+                style.setVerificationText(getString(R.string.ftc_call_warning))
+                style.setVerificationIcon(Icon.createWithResource(this, R.drawable.aure_shield_alert))
+            }
+            builder.setStyle(style)
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         } else {
             if (incoming) builder.addAction(Notification.Action.Builder(null, getString(R.string.answer), answerAndOpenCall(call.id)).build())
