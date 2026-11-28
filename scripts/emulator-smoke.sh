@@ -268,7 +268,8 @@ adb emu gsm call "$number"
 retry 30 call_activity_resumed
 retry 35 answer_call
 capture connected
-adb shell am start -W -n "$package/.MainActivity"
+# Android can reuse the task with CallActivity still on top for an explicit MAIN launch.
+adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Back to call" true
 retry 30 call_activity_resumed
 retry 30 ui_node "Call in progress"
