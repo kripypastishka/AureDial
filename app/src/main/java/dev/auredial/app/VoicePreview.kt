@@ -17,6 +17,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
 import dev.auredial.domain.AnnouncementTiming
+import dev.auredial.domain.announcementTemplate
+import dev.auredial.domain.renderAnnouncement
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -146,8 +148,10 @@ internal class VoicePreview(
     }.isSuccess
 
     fun playAnnouncement(identity: String, settings: VoiceSettings): Boolean {
-        val text = if (settings.identityOnly || locale.language !in setOf("ru", "en")) identity
-            else speechContext.getString(R.string.announce_caller, identity)
+        val text = if (settings.identityOnly) identity
+            else renderAnnouncement(settings.template, identity)
+                ?: if (locale.language == "ru" || locale.language == "en") speechContext.getString(R.string.announce_caller, identity)
+                else identity
         return playText(text, settings)
     }
 
@@ -237,6 +241,7 @@ internal data class VoiceSettings(
     val volume: Int,
     val timing: AnnouncementTiming,
     val identityOnly: Boolean,
+    val template: String?,
     val selection: VoiceSelection,
 )
 
@@ -255,6 +260,7 @@ internal fun readVoiceSettings(context: Context): VoiceSettings = voicePreferenc
             intervalMs = it.getInt("interval_ms", 3_500).coerceIn(2_000, 7_000).toLong(),
         ),
         identityOnly = it.getBoolean("identity_only", false),
+        template = it.getString("template", null)?.let(::announcementTemplate),
         selection = VoiceSelection(it.getString("engine", null), it.getString("voice_language", null), it.getString("voice_name", null)),
     )
 }

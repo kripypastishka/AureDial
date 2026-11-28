@@ -62,3 +62,18 @@ fun speakerIdentity(contactName: String?, number: String?, contactsOnly: Boolean
     if (digits.isEmpty()) return null
     return digits.toList().joinToString(" ")
 }
+
+const val MAX_ANNOUNCEMENT_TEMPLATE = 160
+private const val CALLER_MARKER = "{caller}"
+
+fun announcementTemplate(text: String): String? {
+    val cleaned = text.trim()
+    if (cleaned.length !in CALLER_MARKER.length..MAX_ANNOUNCEMENT_TEMPLATE) return null
+    if (cleaned.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
+    val start = cleaned.indexOf(CALLER_MARKER)
+    if (start < 0 || start != cleaned.lastIndexOf(CALLER_MARKER)) return null
+    return cleaned.takeIf { it.removeRange(start, start + CALLER_MARKER.length).none { ch -> ch == '{' || ch == '}' } }
+}
+
+fun renderAnnouncement(text: String?, caller: String): String? =
+    text?.let(::announcementTemplate)?.replace(CALLER_MARKER, caller)

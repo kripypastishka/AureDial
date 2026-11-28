@@ -21,6 +21,8 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.auredial.domain.MAX_ANNOUNCEMENT_TEMPLATE
+import dev.auredial.domain.announcementTemplate
 import kotlin.math.roundToInt
 
 @Composable
@@ -29,6 +31,9 @@ internal fun VoicePage(back: () -> Unit, onError: (Int) -> Unit) {
     val preferences = remember(context) { voicePreferences(context) }
     var settings by remember(context) { mutableStateOf(readVoiceSettings(context)) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    var editTemplate by rememberSaveable { mutableStateOf(false) }
+    var templateDraft by rememberSaveable { mutableStateOf("") }
+    var reset by rememberSaveable { mutableStateOf(false) }
     var generation by remember { mutableIntStateOf(0) }
     var readyPlayer by remember(context, settings.selection, generation) { mutableStateOf<VoicePreview?>(null) }
     DisposableEffect(context, settings.selection, generation) {
@@ -105,8 +110,13 @@ internal fun VoicePage(back: () -> Unit, onError: (Int) -> Unit) {
         Text(stringResource(R.string.announce_limit), color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
         AureCard {
+            AureOption(stringResource(R.string.voice_template), R.drawable.aure_edit, onClick = {
+                templateDraft = settings.template.orEmpty()
+                editTemplate = true
+            }, subtitle = settings.template ?: stringResource(R.string.voice_system_default))
             AureOption(stringResource(if (advanced) R.string.voice_fewer_settings else R.string.voice_more_settings),
                 R.drawable.aure_settings, onClick = { advanced = !advanced }, selected = advanced)
+            if (advanced) AureOption(stringResource(R.string.voice_reset), R.drawable.aure_recent, { reset = true })
         }
         AnimatedVisibility(
             visible = advanced,
@@ -147,6 +157,38 @@ internal fun VoicePage(back: () -> Unit, onError: (Int) -> Unit) {
                 }
             }
         }
+    }
+    if (editTemplate) {
+        val valid = templateDraft.isBlank() || announcementTemplate(templateDraft) != null
+        AlertDialog(onDismissRequest = { editTemplate = false },
+            title = { Text(stringResource(R.string.voice_template)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.voice_template_hint))
+                    if (settings.identityOnly) Text(stringResource(R.string.voice_template_identity_note))
+                    OutlinedTextField(templateDraft, { templateDraft = it.take(MAX_ANNOUNCEMENT_TEMPLATE) },
+                        label = { Text(stringResource(R.string.voice_template_field)) }, singleLine = true, isError = !valid)
+                }
+            },
+            confirmButton = { TextButton(enabled = valid, onClick = {
+                val template = announcementTemplate(templateDraft)
+                preferences.edit { putString("template", template) }
+                settings = settings.copy(template = template)
+                editTemplate = false
+            }) { Text(stringResource(R.string.save_action)) } },
+            dismissButton = { TextButton(onClick = { editTemplate = false }) { Text(stringResource(R.string.cancel_action)) } },
+        )
+    }
+    if (reset) {
+        AlertDialog(onDismissRequest = { reset = false }, title = { Text(stringResource(R.string.voice_reset_confirm)) },
+            confirmButton = { TextButton(onClick = {
+                player.stop()
+                preferences.edit { clear() }
+                settings = readVoiceSettings(context)
+                reset = false
+            }) { Text(stringResource(R.string.voice_reset)) } },
+            dismissButton = { TextButton(onClick = { reset = false }) { Text(stringResource(R.string.cancel_action)) } },
+        )
     }
 }
 

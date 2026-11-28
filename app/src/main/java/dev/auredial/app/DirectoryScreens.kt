@@ -37,6 +37,7 @@ private val CallTypes = listOf(null, CallLog.Calls.MISSED_TYPE, CallLog.Calls.BL
 internal fun DirectoryPage(
     history: Boolean, revision: Int, dialer: Boolean, setup: CallSetup,
     onSetup: (CallSetup) -> Unit, request: () -> Unit, onDetails: (PhoneRow) -> Unit, onDial: () -> Unit,
+    onCall: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val allowed = if (history) dialer && context.hasPermission(Manifest.permission.READ_CALL_LOG)
@@ -137,7 +138,7 @@ internal fun DirectoryPage(
                     }
                 }
                 else -> items(visible, key = { it.key }, contentType = { "person" }) { row ->
-                    DirectoryRow(row) { onDetails(row) }
+                    DirectoryRow(row, { onDetails(row) }, { onCall(row.number) })
                 }
             }
         }
@@ -153,16 +154,18 @@ private fun directionGlyph(type: Int?) = when (type) {
 }
 
 @Composable
-private fun DirectoryRow(row: PhoneRow, open: () -> Unit) {
+private fun DirectoryRow(row: PhoneRow, open: () -> Unit, call: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val warning = row.callType == CallLog.Calls.MISSED_TYPE || row.callType == CallLog.Calls.BLOCKED_TYPE
     val title = row.name ?: row.number.ifBlank { stringResource(R.string.unknown_caller) }
     val description = row.detail.ifBlank { row.number.takeIf { row.name != null }.orEmpty() }
     val glyph = if (row.callType == null) R.drawable.aure_person else directionGlyph(row.callType)
 
-    AureCard(modifier = Modifier.clip(AureShapes.large).pressable(onClick = open)) {
+    AureCard {
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 74.dp).padding(horizontal = 13.dp, vertical = 10.dp),
+            Modifier.weight(1f).clip(AureShapes.large).pressable(onClick = open)
+                .heightIn(min = 74.dp).padding(horizontal = 13.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AureAvatar(
@@ -176,17 +179,24 @@ private fun DirectoryRow(row: PhoneRow, open: () -> Unit) {
             }
             if (row.favorite) AureGlyph(R.drawable.aure_star, size = 17.dp, tint = scheme.primary,
                 description = stringResource(R.string.favorite_contact))
-            AureGlyph(R.drawable.aure_chevron, size = 17.dp, tint = scheme.onSurfaceVariant)
+        }
+        if (row.number.isNotBlank()) {
+            AureIconButton(R.drawable.aure_answer, stringResource(R.string.call_person, title), call)
+        }
         }
     }
 }
 
 @Composable
-internal fun NumberDetails(row: PhoneRow, store: RuleStore, onDismiss: () -> Unit, notify: (Int) -> Unit, onDial: () -> Unit) {
+internal fun NumberDetails(
+    row: PhoneRow, store: RuleStore, onDismiss: () -> Unit, notify: (Int) -> Unit, onDial: () -> Unit,
+    openRecordings: (RecordingLink) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     var confirmBlock by remember(row.key) { mutableStateOf(false) }
+    var showHistory by remember(row.key) { mutableStateOf(false) }
     var saving by remember(row.key) { mutableStateOf(false) }
     fun open(intent: Intent) {
         if (runCatching { context.startActivity(intent) }.isSuccess) onDismiss() else notify(R.string.action_failed)
@@ -212,6 +222,10 @@ internal fun NumberDetails(row: PhoneRow, store: RuleStore, onDismiss: () -> Uni
     }
 
     AureSheet(onDismiss = { if (!saving) onDismiss() }) {
+        if (showHistory) {
+            CallHistorySection(row, { showHistory = false }, openRecordings)
+            return@AureSheet
+        }
         AnimatedContent(confirmBlock, transitionSpec = {
             fadeIn(tween(170)).togetherWith(fadeOut(tween(100)))
         }, label = "Number actions") { confirming ->
@@ -250,10 +264,50 @@ internal fun NumberDetails(row: PhoneRow, store: RuleStore, onDismiss: () -> Uni
                                     else Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
                                         .putExtra(ContactsContract.Intents.Insert.PHONE, row.number))
                                 })
+                            if (context.isDialer() && context.hasPermission(Manifest.permission.READ_CALL_LOG)) {
+                                AureOption(stringResource(R.string.number_history), R.drawable.aure_recent, { showHistory = true })
+                            }
+                            row.callDate?.let { date ->
+                                AureOption(stringResource(R.string.recordings_of_call), R.drawable.aure_record,
+                                    { openRecordings(RecordingLink(row.key, date, row.number, row.name)) })
+                            }
                             AureOption(stringResource(R.string.block), R.drawable.aure_shield_alert,
                                 onClick = { confirmBlock = true }, tint = scheme.error)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallHistorySection(row: PhoneRow, back: () -> Unit, openRecordings: (RecordingLink) -> Unit) {
+    val context = LocalContext.current
+    var history by remember(row.number) { mutableStateOf<List<PhoneRow>?>(null) }
+    var failed by remember(row.number) { mutableStateOf(false) }
+    LaunchedEffect(row.number) {
+        val result = withContext(Dispatchers.IO) { runCatching { readHistory(context, row.number) } }
+        failed = result.isFailure
+        history = result.getOrNull()
+    }
+    PageTop(stringResource(R.string.number_history), back)
+    Text(row.name ?: row.number, style = MaterialTheme.typography.titleMedium)
+    val entries = history
+    when {
+        failed -> AureEmpty(R.drawable.aure_info, stringResource(R.string.action_failed))
+        entries == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        entries.isEmpty() -> AureEmpty(R.drawable.aure_recent, stringResource(R.string.recents_empty))
+        else -> LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 380.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(entries, key = { it.key }) { entry ->
+                val date = entry.callDate ?: return@items
+                AureCard {
+                    AureOption(entry.detail, directionGlyph(entry.callType), {
+                        openRecordings(RecordingLink(entry.key, date, entry.number, entry.name ?: row.name))
+                    }, subtitle = if (entry.durationSeconds > 0) formatRecordingTime(entry.durationSeconds * 1000) else null)
                 }
             }
         }

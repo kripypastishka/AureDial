@@ -37,6 +37,14 @@ internal fun PageTop(title: String, back: () -> Unit, closeLabel: String = strin
 @Composable
 internal fun SettingsPage(status: CallSetup, openCalls: () -> Unit, openVoice: () -> Unit, openRecording: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    var query by rememberSaveable { mutableStateOf("") }
+    val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+    val callTitle = stringResource(R.string.receive_calls_title)
+    val recordTitle = stringResource(R.string.recording_title)
+    val voiceTitle = stringResource(R.string.voice_title)
+    val callsVisible = settingMatches(terms, callTitle, stringResource(R.string.call_search_terms))
+    val recordingsVisible = settingMatches(terms, recordTitle, stringResource(R.string.recording_search_terms))
+    val voiceVisible = settingMatches(terms, voiceTitle, stringResource(R.string.voice_search_terms))
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp),
@@ -44,22 +52,35 @@ internal fun SettingsPage(status: CallSetup, openCalls: () -> Unit, openVoice: (
         AureHeading(stringResource(R.string.settings), trailing = {
             AureAvatar(null, glyph = R.drawable.aure_settings, size = 49.dp)
         })
-        Text(stringResource(R.string.calls_group), style = MaterialTheme.typography.titleMedium)
-        AureCard {
-            AureOption(
-                stringResource(R.string.receive_calls_title), R.drawable.aure_bell, openCalls,
-                subtitle = stringResource(if (status == CallSetup.READY) R.string.setup_ready_short else R.string.setup_action_needed),
-            )
-            HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = scheme.outlineVariant)
-            AureOption(stringResource(R.string.recording_title), R.drawable.aure_record, openRecording,
-                subtitle = stringResource(R.string.recording_unavailable))
+        OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(stringResource(R.string.search_settings)) }, leadingIcon = { AureGlyph(R.drawable.aure_search) },
+            shape = AureShapes.medium)
+        if (callsVisible || recordingsVisible) {
+            Text(stringResource(R.string.calls_group), style = MaterialTheme.typography.titleMedium)
+            AureCard {
+                if (callsVisible) AureOption(
+                    callTitle, R.drawable.aure_bell, openCalls,
+                    subtitle = stringResource(if (status == CallSetup.READY) R.string.setup_ready_short else R.string.setup_action_needed),
+                )
+                if (callsVisible && recordingsVisible) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = scheme.outlineVariant)
+                if (recordingsVisible) AureOption(recordTitle, R.drawable.aure_record, openRecording,
+                    subtitle = stringResource(R.string.recording_library))
+            }
         }
-        Text(stringResource(R.string.sound_group), style = MaterialTheme.typography.titleMedium)
-        AureCard(color = scheme.primaryContainer) {
-            AureOption(stringResource(R.string.voice_title), R.drawable.aure_wave, openVoice)
+        if (voiceVisible) {
+            Text(stringResource(R.string.sound_group), style = MaterialTheme.typography.titleMedium)
+            AureCard(color = scheme.primaryContainer) {
+                AureOption(voiceTitle, R.drawable.aure_wave, openVoice)
+            }
+        }
+        if (!callsVisible && !recordingsVisible && !voiceVisible) {
+            AureEmpty(R.drawable.aure_search, stringResource(R.string.search_empty))
         }
     }
 }
+
+private fun settingMatches(terms: List<String>, title: String, keywords: String): Boolean =
+    terms.all { title.contains(it, ignoreCase = true) || keywords.contains(it, ignoreCase = true) }
 
 @Composable
 internal fun CallSetupCard(status: CallSetup, onAction: (CallSetup) -> Unit, showTitle: Boolean = true) {
@@ -96,33 +117,6 @@ internal fun CallSetupPage(status: CallSetup, back: () -> Unit, configure: (Call
         AureCard {
             AureOption(stringResource(R.string.identity_title), R.drawable.aure_sim, requestIdentity,
                 subtitle = stringResource(R.string.identity_hint))
-        }
-    }
-}
-
-@Composable
-internal fun RecordingPage(back: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    var details by rememberSaveable { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        PageTop(stringResource(R.string.recording_title), back)
-        AureCard {
-            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                AureAvatar(null, size = 57.dp, glyph = R.drawable.aure_record)
-                Text(stringResource(R.string.recording_unavailable), style = MaterialTheme.typography.headlineSmall)
-                AureAction(stringResource(R.string.recording_why), { details = true },
-                    Modifier.fillMaxWidth(), R.drawable.aure_info, color = scheme.surfaceContainerHigh, ink = scheme.onSurface)
-            }
-        }
-    }
-    if (details) {
-        AureSheet({ details = false }) {
-            Text(stringResource(R.string.recording_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.recording_explain), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
-            AureAction(stringResource(R.string.close_details), { details = false }, Modifier.fillMaxWidth())
         }
     }
 }

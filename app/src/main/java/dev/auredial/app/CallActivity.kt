@@ -317,14 +317,18 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
                             stringResource(R.string.audio_output), R.drawable.aure_sound, Modifier.weight(1f),
                             enabled = active && ui.routes.isNotEmpty(), subtitle = current?.name,
                         ) { routesOpen = true }
-                        CallTile(
-                            stringResource(if (held) R.string.resume_call else R.string.hold),
-                            if (held) R.drawable.aure_play else R.drawable.aure_pause, Modifier.weight(1f),
-                            enabled = held || call.canHold, selected = held,
-                        ) { CallRuntime.action(call.id, "hold") }
+                        CallTile(stringResource(R.string.route_speaker), R.drawable.aure_sound, Modifier.weight(1f),
+                            enabled = active && current != null && ui.routes.any { it.speaker } && ui.routes.any { !it.speaker },
+                            selected = current?.speaker == true, onClick = CallRuntime::toggleSpeaker)
                     }
-                    if (ui.canAddCall || call.canMerge) {
+                    if (held || call.canHold || ui.canAddCall || call.canMerge) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            if (held || call.canHold) {
+                                AureAction(stringResource(if (held) R.string.resume_call else R.string.hold),
+                                    { CallRuntime.action(call.id, "hold") }, Modifier.weight(1f),
+                                    color = if (held) scheme.primaryContainer else scheme.surfaceContainer,
+                                    ink = if (held) scheme.onPrimaryContainer else scheme.onSurface)
+                            }
                             if (ui.canAddCall) {
                                 AureAction(stringResource(R.string.add_call), addCall, Modifier.weight(1f),
                                     R.drawable.aure_plus, enabled = active, color = scheme.surfaceContainer, ink = scheme.onSurface)

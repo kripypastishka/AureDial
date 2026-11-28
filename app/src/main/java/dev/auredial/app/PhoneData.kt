@@ -25,6 +25,8 @@ data class PhoneRow(
     val detail: String = "",
     val contactUri: Uri? = null,
     val callType: Int? = null,
+    val callDate: Long? = null,
+    val durationSeconds: Long = 0,
 )
 
 internal fun Context.hasPermission(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -33,14 +35,16 @@ internal fun Context.isDialer() = getSystemService(RoleManager::class.java)?.isR
 internal fun readPeople(context: Context, history: Boolean): List<PhoneRow> =
     if (history) readHistory(context) else readContacts(context)
 
-private fun readHistory(context: Context): List<PhoneRow> {
+internal fun readHistory(context: Context, forNumber: String? = null): List<PhoneRow> {
     if (!context.isDialer() || !context.hasPermission(Manifest.permission.READ_CALL_LOG)) return emptyList()
     val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER,
-        CallLog.Calls.DATE, CallLog.Calls.TYPE, CallLog.Calls.NUMBER_PRESENTATION)
+        CallLog.Calls.DATE, CallLog.Calls.TYPE, CallLog.Calls.NUMBER_PRESENTATION, CallLog.Calls.DURATION)
     val formatter = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
 
+    val uri = if (forNumber == null) CallLog.Calls.CONTENT_URI
+        else CallLog.Calls.CONTENT_FILTER_URI.buildUpon().appendPath(forNumber).build()
     return context.contentResolver.query(
-        CallLog.Calls.CONTENT_URI, projection, null, null, CallLog.Calls.DATE + " DESC",
+        uri, projection, null, null, CallLog.Calls.DATE + " DESC",
     )?.use { cursor ->
         buildList {
             while (size < 250 && cursor.moveToNext()) {
@@ -56,9 +60,12 @@ private fun readHistory(context: Context): List<PhoneRow> {
                     CallLog.Calls.BLOCKED_TYPE -> R.string.blocked_call
                     else -> R.string.ongoing_call
                 }
-                val time = formatter.format(java.util.Date(cursor.getLong(3)))
+                if (forNumber != null && !visible) continue
+                val date = cursor.getLong(3)
+                val time = formatter.format(java.util.Date(date))
                 add(PhoneRow("log-" + cursor.getLong(0), name, number,
-                    detail = context.getString(label) + " · " + time, callType = callType))
+                    detail = context.getString(label) + " · " + time, callType = callType,
+                    callDate = date, durationSeconds = cursor.getLong(6)))
             }
         }
     }.orEmpty()
