@@ -487,6 +487,12 @@ retry 30 ui_node "Недавние" true
 retry 30 ui_node "Фото контакта"
 echo "PASS: a saved caller's photo appears while ringing, during a call and in recents with large text and motion enabled"
 
+adb shell wm size 900x1600
+retry 30 ui_node "Контакты" true
+retry 30 ui_node "Все контакты"
+capture contacts-compact
+adb shell wm size reset
+
 adb shell logcat -d -b crash > "$output/crashes.txt"
 if grep -Fq "Process: $package," "$output/crashes.txt"; then
     cat "$output/crashes.txt"
@@ -495,6 +501,7 @@ fi
 echo "PASS: no AureDial crash recorded"
 if [[ -n ${AURE_TEST_DIAGNOSTICS:-} ]]; then
     mkdir -p "$AURE_TEST_DIAGNOSTICS"
+    adb shell dumpsys gfxinfo "$package" > "$AURE_TEST_DIAGNOSTICS/gfxinfo.txt"
     adb shell dumpsys meminfo "$package" > "$AURE_TEST_DIAGNOSTICS/meminfo.txt"
 fi
 
