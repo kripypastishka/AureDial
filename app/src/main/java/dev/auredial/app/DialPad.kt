@@ -3,6 +3,7 @@ package dev.auredial.app
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -13,12 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.auredial.domain.t9Matches
@@ -40,81 +43,174 @@ internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onD
         if (number.length < 2) emptyList() else contacts.asSequence()
             .filter { t9Matches(number, it.name, it.number) }.take(3).toList()
     }
+    val header: @Composable () -> Unit = {
+        PageTop(stringResource(R.string.dial), back, closeLabel = stringResource(R.string.close_keypad))
+        if (!isDefault) {
+            Text(stringResource(R.string.dial_note), Modifier.fillMaxWidth(),
+                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    val input: @Composable () -> Unit = {
+        OutlinedTextField(
+            value = number, onValueChange = { number = it.toDialInput() }, singleLine = true,
+            shape = AureShapes.large, label = { Text(stringResource(R.string.phone_number)) },
+            textStyle = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 28.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center,
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = scheme.surface, unfocusedContainerColor = scheme.surface,
+            ),
+            trailingIcon = {
+                AureIconButton(
+                    R.drawable.aure_erase, stringResource(R.string.delete_digit), { number = number.dropLast(1) },
+                    modifier = Modifier.padding(end = 6.dp), enabled = number.isNotEmpty(), onLongClick = { number = "" },
+                )
+            },
+        )
+    }
+    val call: @Composable () -> Unit = {
+        AureAction(
+            stringResource(if (isDefault) R.string.make_call else R.string.open_dialer),
+            onClick = { onDial(number) }, modifier = Modifier.fillMaxWidth(), icon = R.drawable.aure_answer,
+            enabled = number.isNotBlank() && number != "+", color = scheme.primary, ink = scheme.onPrimary,
+        )
+    }
+    val select: (PhoneRow) -> Unit = { number = it.number.toDialInput() }
+
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val availableHeight = maxHeight
-        Column(
-            Modifier.widthIn(max = 470.dp).fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = availableHeight).padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp),
-        ) {
-            PageTop(stringResource(R.string.dial), back, closeLabel = stringResource(R.string.close_keypad))
-            if (!isDefault) {
-                Text(stringResource(R.string.dial_note), modifier = Modifier.fillMaxWidth(), color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall)
-            }
-            if (matches.isNotEmpty()) {
-                AureCard {
-                    matches.forEach { row ->
-                        AureOption(
-                            row.name ?: row.number, R.drawable.aure_person, subtitle = row.number.takeIf { row.name != null },
-                            onClick = { number = row.number.toDialInput() },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            OutlinedTextField(
-                value = number, onValueChange = { number = it.toDialInput() }, singleLine = true, shape = AureShapes.large,
-                label = { Text(stringResource(R.string.phone_number)) },
-                textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = scheme.surface, unfocusedContainerColor = scheme.surface),
-                trailingIcon = {
-                    AureIconButton(
-                        R.drawable.aure_erase, stringResource(R.string.delete_digit), { number = number.dropLast(1) },
-                        modifier = Modifier.padding(end = 6.dp), enabled = number.isNotEmpty(), onLongClick = { number = "" },
-                    )
-                },
-            )
+        val twoColumns = maxWidth >= 520.dp && maxWidth > maxHeight
+        val shortKeys = maxHeight < 620.dp
+        val keys: @Composable () -> Unit = {
             DigitGrid(
                 letters = stringResource(R.string.keypad_letters).split('|'),
+                shortKeys = shortKeys, inlineHints = twoColumns,
                 onZeroHold = { if (number.isEmpty()) number = "+" },
             ) { number = (number + it).toDialInput() }
-            AureAction(
-                stringResource(if (isDefault) R.string.make_call else R.string.open_dialer),
-                onClick = { onDial(number) }, modifier = Modifier.fillMaxWidth(), icon = R.drawable.aure_answer,
-                enabled = number.isNotBlank() && number != "+",
-                color = scheme.primary, ink = scheme.onPrimary,
-            )
+        }
+        if (twoColumns) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    header()
+                    input()
+                    if (matches.isNotEmpty()) AureCard {
+                        for (row in matches) {
+                            AureOption(row.name ?: row.number, R.drawable.aure_person,
+                                subtitle = row.number.takeIf { row.name != null }, onClick = { select(row) })
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.BottomCenter) { keys() }
+                    call()
+                }
+            }
+        } else {
+            Column(
+                Modifier.widthIn(max = 470.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // The call action stays reachable even when the system keyboard or large type reduces the viewport.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val bodyHeight = maxHeight
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = bodyHeight),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        header()
+                        Spacer(Modifier.weight(1f))
+                        input()
+                        DialSuggestions(matches, select)
+                        keys()
+                    }
+                }
+                call()
+            }
         }
     }
 }
 
 @Composable
-internal fun DigitGrid(letters: List<String>? = null, onZeroHold: (() -> Unit)? = null, onDigit: (Char) -> Unit) {
+private fun DialSuggestions(matches: List<PhoneRow>, select: (PhoneRow) -> Unit) {
+    val typography = MaterialTheme.typography
+    val scheme = MaterialTheme.colorScheme
+    val rowHeight = with(LocalDensity.current) {
+        (typography.titleMedium.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp() + 12.dp)
+            .coerceAtLeast(48.dp)
+    }
+    // A constant-height rail keeps every digit in the same place as matches appear and disappear.
+    BoxWithConstraints(Modifier.fillMaxWidth().height(rowHeight)) {
+        val itemWidth = if (matches.size == 1) maxWidth else (maxWidth * 0.72f).coerceAtMost(240.dp)
+        val scroll = rememberScrollState()
+        LaunchedEffect(matches) { scroll.scrollTo(0) }
+        Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in matches) {
+                Column(
+                    Modifier.width(itemWidth).fillMaxHeight().clip(AureShapes.medium)
+                        .background(scheme.secondaryContainer).pressable { select(row) }
+                        .padding(horizontal = 12.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(row.name ?: row.number, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = typography.titleMedium, color = scheme.onSecondaryContainer)
+                    if (row.name != null) Text(row.number, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = typography.bodySmall, color = scheme.onSecondaryContainer)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DigitGrid(
+    letters: List<String>? = null,
+    shortKeys: Boolean = false,
+    inlineHints: Boolean = false,
+    onZeroHold: (() -> Unit)? = null,
+    onDigit: (Char) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val view = LocalView.current
     val compact = letters == null
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
+    val digitStyle = if (compact || shortKeys) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall
+    val hintStyle = MaterialTheme.typography.labelSmall
+    val keyHeight = with(LocalDensity.current) {
+        val lines = digitStyle.lineHeight.toDp() + if (inlineHints || compact) 0.dp else hintStyle.lineHeight.toDp()
+        (lines + 8.dp).coerceAtLeast(if (compact || shortKeys) 48.dp else 63.dp)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact || shortKeys) 5.dp else 8.dp)) {
         listOf("123", "456", "789", "*0#").forEach { digits ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 digits.forEach { digit ->
                     val hint = letters?.getOrNull(digit - '2') ?: "+".takeIf { digit == '0' && onZeroHold != null }
-                    Column(
-                        Modifier.weight(1f).clip(CircleShape).background(if (compact) scheme.surfaceContainer else scheme.surface)
-                            .pressable(onLongClick = onZeroHold.takeIf { digit == '0' }, onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                onDigit(digit)
-                            })
-                            .heightIn(min = if (compact) 48.dp else 63.dp).padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(digit.toString(), style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-                            textAlign = TextAlign.Center, color = scheme.onSurface)
+                    val key = Modifier.weight(1f).clip(CircleShape)
+                        .background(if (compact) scheme.surfaceContainer else scheme.surface)
+                        .pressable(onLongClick = onZeroHold.takeIf { digit == '0' }, onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            onDigit(digit)
+                        })
+                        .heightIn(min = keyHeight).padding(vertical = 4.dp)
+                    val label: @Composable () -> Unit = {
+                        Text(digit.toString(), style = digitStyle, color = scheme.onSurface, maxLines = 1)
                         if (hint != null) {
-                            Text(hint, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall,
+                            Text(hint, Modifier.clearAndSetSemantics {}, style = hintStyle,
                                 letterSpacing = 0.9.sp, color = scheme.onSurfaceVariant, maxLines = 1)
                         }
+                    }
+                    if (inlineHints) {
+                        Row(key, verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) { label() }
+                    } else {
+                        Column(key, horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) { label() }
                     }
                 }
             }

@@ -262,7 +262,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 AnimatedContent(
-                    page, modifier = Modifier.weight(1f).widthIn(max = 610.dp).fillMaxWidth(),
+                    page, modifier = Modifier.weight(1f).widthIn(max = if (page == HomePage.DIAL) 840.dp else 610.dp).fillMaxWidth(),
                     transitionSpec = {
                         val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
                         (fadeIn(tween(180, delayMillis = 45)) + slideInHorizontally(tween(245)) { direction * it / 9 })

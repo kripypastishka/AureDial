@@ -134,6 +134,20 @@ capture() {
     fi
 }
 
+in_landscape() {
+    adb exec-out screencap -p > "$output/orientation.png" || return 1
+    python3 - "$output/orientation.png" <<'PYTHON'
+import struct
+import sys
+with open(sys.argv[1], "rb") as image:
+    header = image.read(24)
+if len(header) != 24 or header[12:16] != b"IHDR":
+    sys.exit(1)
+width, height = struct.unpack(">II", header[16:24])
+sys.exit(0 if width > height else 1)
+PYTHON
+}
+
 preview_called() {
     adb logcat -d -s 'AureDialTestVoice:I' > "$output/voice.txt" &&
         grep -Fq 'Preview reached offline voice' "$output/voice.txt"
@@ -385,14 +399,55 @@ retry 30 ui_scroll_to "Remove +12025550188" true
 retry 30 ui_scroll_to "No entries"
 echo "PASS: contact photo in the directory, favorites and number details; initials for a contact without a photo; block-list changes"
 
+# The layout must keep each touch target in place when T9 inserts or removes contacts.
+dial_targets() {
+    python3 - "$output/ui.xml" "$package" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+for label in ("5", "0", "Call"):
+    node = next((n for n in nodes if n.get("package") == sys.argv[2]
+                 and label in (n.get("text"), n.get("content-desc"))), None)
+    if node is None:
+        sys.exit("Dial target missing: " + label)
+    print(label, node.get("bounds"))
+PYTHON
+}
+adb shell wm size 900x1600
+adb shell settings put system font_scale 1.35
 retry 30 ui_node "Dial" true
-for digit in 6 4 7 2; do
-    retry 25 ui_node "$digit" true
-done
-retry 30 ui_scroll_to "Mira Chen" true
+retry 25 ui_node "6" true
+retry 25 ui_node "6"
+initial_targets=$(dial_targets)
+retry 25 ui_node "4" true
+retry 25 ui_node "Mira Chen"
+[[ $(dial_targets) == "$initial_targets" ]]
+capture keypad-t9-compact
+retry 25 ui_node "9" true
+retry 25 ui_node "649"
+[[ $(dial_targets) == "$initial_targets" ]]
+if ui_node "Mira Chen"; then
+    echo "T9 kept a contact after the query stopped matching" >&2
+    exit 1
+fi
+retry 25 ui_node "Delete digit" true
+retry 25 ui_node "Mira Chen"
+for digit in 7 2; do retry 25 ui_node "$digit" true; done
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+retry 20 in_landscape
+retry 30 ui_node "Mira Chen"
+retry 30 ui_node "0"
+capture keypad-t9-landscape
+retry 30 ui_node "Mira Chen" true
+retry 30 ui_node "+12025550188"
+adb shell settings put system user_rotation 0
+adb shell wm size reset
+adb shell settings put system font_scale 1.0
 retry 30 ui_node "+12025550188"
 adb shell input keyevent KEYCODE_BACK
-echo "PASS: T9 selects a matching contact and fills the redesigned keypad"
+echo "PASS: compact T9 keeps digits and Call in place; landscape selection survives rotation"
 
 retry 30 ui_node "Settings" true
 retry 30 ui_node "Caller announcement"
@@ -483,19 +538,6 @@ retry 30 ui_node "Фото контакта"
 capture connected-ru
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
-in_landscape() {
-    adb exec-out screencap -p > "$output/orientation.png" || return 1
-    python3 - "$output/orientation.png" <<'PYTHON'
-import struct
-import sys
-with open(sys.argv[1], "rb") as image:
-    header = image.read(24)
-if len(header) != 24 or header[12:16] != b"IHDR":
-    sys.exit(1)
-width, height = struct.unpack(">II", header[16:24])
-sys.exit(0 if width > height else 1)
-PYTHON
-}
 retry 20 in_landscape
 retry 30 ui_node "Завершить"
 capture connected-landscape
