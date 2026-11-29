@@ -483,6 +483,20 @@ retry 30 ui_node "Фото контакта"
 capture connected-ru
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
+in_landscape() {
+    adb exec-out screencap -p > "$output/orientation.png" || return 1
+    python3 - "$output/orientation.png" <<'PYTHON'
+import struct
+import sys
+with open(sys.argv[1], "rb") as image:
+    header = image.read(24)
+if len(header) != 24 or header[12:16] != b"IHDR":
+    sys.exit(1)
+width, height = struct.unpack(">II", header[16:24])
+sys.exit(0 if width > height else 1)
+PYTHON
+}
+retry 20 in_landscape
 retry 30 ui_node "Завершить"
 capture connected-landscape
 adb shell settings put system user_rotation 0
