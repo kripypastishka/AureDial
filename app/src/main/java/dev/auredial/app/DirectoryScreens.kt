@@ -70,14 +70,11 @@ internal fun DirectoryPage(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "heading") {
-            AureHeading(pageTitle, trailing = {
-                AureAvatar(null, glyph = if (history) R.drawable.aure_recent else R.drawable.aure_contacts,
-                    size = 49.dp)
-            })
+            AureHeading(pageTitle, Modifier.padding(vertical = 8.dp))
         }
         if (history && setup != CallSetup.READY) {
             item(key = "setup") { CallSetupCard(setup, onSetup) }
@@ -95,7 +92,7 @@ internal fun DirectoryPage(
             item(key = "search") {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.search)) }, singleLine = true,
+                    placeholder = { Text(stringResource(R.string.search)) }, singleLine = true,
                     shape = AureShapes.medium,
                     leadingIcon = { AureGlyph(R.drawable.aure_search) },
                     trailingIcon = if (query.isBlank()) null else ({
@@ -104,6 +101,7 @@ internal fun DirectoryPage(
                         }
                     }),
                     colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                     ),
@@ -176,11 +174,11 @@ private fun DirectoryRow(row: PhoneRow, revision: Int, open: () -> Unit, call: (
     val description = row.detail.ifBlank { row.number.takeIf { row.name != null }.orEmpty() }
     val glyph = if (row.callType == null) R.drawable.aure_person else directionGlyph(row.callType)
 
-    AureCard {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).clip(AureShapes.large).pressable(onClick = open)
-                .heightIn(min = 74.dp).padding(horizontal = 13.dp, vertical = 10.dp),
+                .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AureAvatar(
@@ -200,6 +198,7 @@ private fun DirectoryRow(row: PhoneRow, revision: Int, open: () -> Unit, call: (
             AureIconButton(R.drawable.aure_answer, stringResource(R.string.call_person, title), call)
         }
         }
+        HorizontalDivider(Modifier.padding(start = 64.dp), color = scheme.outlineVariant)
     }
 }
 

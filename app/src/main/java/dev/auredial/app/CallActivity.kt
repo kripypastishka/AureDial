@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.telecom.Call
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,7 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -45,16 +44,13 @@ class CallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         showKeypad = savedInstanceState?.getBoolean("keypad") ?: intent.getBooleanExtra("dialpad", false)
         if (savedInstanceState == null) answerFromNotification(intent)
         setContent {
-            AureTheme(onCall = true) {
+            AureTheme {
                 val ui by CallRuntime.state.collectAsStateWithLifecycle()
                 LaunchedEffect(ui.calls.isEmpty()) {
                     if (ui.calls.isEmpty()) {
@@ -163,7 +159,7 @@ private fun OngoingCallScreen(call: CallView, ui: CallUi, keypad: Boolean, toggl
             stringResource(R.string.end_call), { CallRuntime.action(call.id, "end") },
             Modifier.fillMaxWidth().heightIn(min = 57.dp), R.drawable.aure_decline,
             enabled = call.state != Call.STATE_DISCONNECTING,
-            color = Color(0xFFFFAEA8), ink = Color(0xFF481C1E),
+            color = MaterialTheme.colorScheme.error, ink = MaterialTheme.colorScheme.onError,
         )
     }
 }
@@ -206,38 +202,35 @@ internal fun CallIdentity(call: CallView, ringing: Boolean) {
     val accent = if (warning) scheme.error else scheme.primary
     val name = call.name ?: if (ringing) null else call.number
     val title = name ?: stringResource(R.string.unknown_caller)
-    AureCard(color = scheme.surface) {
-        Box(Modifier.fillMaxWidth()) {
-            CallSignal(Modifier.matchParentSize(), accent, ringing)
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AureAvatar(
-                    call.name, size = 59.dp,
-                    glyph = if (warning) R.drawable.aure_shield_alert else R.drawable.aure_person,
-                    color = if (warning) scheme.errorContainer else scheme.primaryContainer,
-                    ink = if (warning) scheme.onErrorContainer else scheme.onPrimaryContainer,
-                    photo = call.photo, preferFullSize = true,
-                )
-                Spacer(Modifier.height(17.dp))
-                Text(title, style = MaterialTheme.typography.displaySmall,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis, color = scheme.onSurface)
-                val number = call.number?.takeIf { it != title }
-                val metadata = listOfNotNull(number, call.accountLabel).joinToString(" · ")
-                if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (call.verificationFailed) {
-                    AureBadge(stringResource(R.string.number_verification_failed), R.drawable.aure_shield_alert,
-                        color = scheme.errorContainer, ink = scheme.onErrorContainer)
-                } else if (call.fromContacts) {
-                    AureBadge(stringResource(R.string.from_contacts), R.drawable.aure_shield_check)
-                }
-                if (call.ftcWarning) {
-                    AureBadge(stringResource(R.string.ftc_call_warning), R.drawable.aure_shield_alert,
-                        color = scheme.errorContainer, ink = scheme.onErrorContainer)
-                }
-            }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = if (ringing) 30.dp else 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(if (ringing) 132.dp else 72.dp), contentAlignment = Alignment.Center) {
+            if (ringing) CallSignal(Modifier.matchParentSize(), accent, true)
+            AureAvatar(
+                call.name, size = if (ringing) 86.dp else 66.dp,
+                glyph = if (warning) R.drawable.aure_shield_alert else R.drawable.aure_person,
+                color = if (warning) scheme.errorContainer else scheme.primaryContainer,
+                ink = if (warning) scheme.onErrorContainer else scheme.onPrimaryContainer,
+                photo = call.photo, preferFullSize = true,
+            )
         }
+        Text(title, textAlign = TextAlign.Center, style = MaterialTheme.typography.displaySmall,
+            color = scheme.onBackground)
+        val number = call.number?.takeIf { it != title }
+        val metadata = listOfNotNull(number, call.accountLabel).joinToString(" · ")
+        if (metadata.isNotBlank()) Text(metadata, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+        if (call.verificationFailed) {
+            AureBadge(stringResource(R.string.number_verification_failed), R.drawable.aure_shield_alert,
+                color = scheme.errorContainer, ink = scheme.onErrorContainer)
+        } else if (call.fromContacts) {
+            AureBadge(stringResource(R.string.from_contacts), R.drawable.aure_shield_check)
+        }
+        if (call.ftcWarning) AureBadge(stringResource(R.string.ftc_call_warning), R.drawable.aure_shield_alert,
+            color = scheme.errorContainer, ink = scheme.onErrorContainer)
     }
 }
 

@@ -1,5 +1,6 @@
 package dev.auredial.app
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,48 +38,52 @@ internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onD
         if (number.length < 2) emptyList() else contacts.asSequence()
             .filter { t9Matches(number, it.name, it.number) }.take(3).toList()
     }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp),
-    ) {
-        PageTop(stringResource(R.string.dial), back, closeLabel = stringResource(R.string.close_keypad))
-        if (!isDefault) {
-            Text(stringResource(R.string.dial_note), modifier = Modifier.fillMaxWidth(), color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall)
-        }
-        OutlinedTextField(
-            value = number, onValueChange = { number = it.toDialInput() }, singleLine = true, shape = AureShapes.large,
-            label = { Text(stringResource(R.string.phone_number)) },
-            textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp, letterSpacing = 1.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = scheme.surface, unfocusedContainerColor = scheme.surface),
-            trailingIcon = {
-                AureIconButton(
-                    R.drawable.aure_erase, stringResource(R.string.delete_digit), { number = number.dropLast(1) },
-                    modifier = Modifier.padding(end = 6.dp), enabled = number.isNotEmpty(), onLongClick = { number = "" },
-                )
-            },
-        )
-        DigitGrid(
-            letters = stringResource(R.string.keypad_letters).split('|'),
-            onZeroHold = { if (number.isEmpty()) number = "+" },
-        ) { number = (number + it).toDialInput() }
-        AureAction(
-            stringResource(if (isDefault) R.string.make_call else R.string.open_dialer),
-            onClick = { onDial(number) }, modifier = Modifier.fillMaxWidth(), icon = R.drawable.aure_answer,
-            enabled = number.isNotBlank() && number != "+",
-            color = scheme.secondary, ink = scheme.onSecondary,
-        )
-        if (matches.isNotEmpty()) {
-            AureCard {
-                matches.forEach { row ->
-                    AureOption(
-                        row.name ?: row.number, R.drawable.aure_person, subtitle = row.number.takeIf { row.name != null },
-                        onClick = { number = row.number.toDialInput() },
-                    )
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val availableHeight = maxHeight
+        Column(
+            Modifier.widthIn(max = 470.dp).fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = availableHeight).padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp),
+        ) {
+            PageTop(stringResource(R.string.dial), back, closeLabel = stringResource(R.string.close_keypad))
+            if (!isDefault) {
+                Text(stringResource(R.string.dial_note), modifier = Modifier.fillMaxWidth(), color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            if (matches.isNotEmpty()) {
+                AureCard {
+                    matches.forEach { row ->
+                        AureOption(
+                            row.name ?: row.number, R.drawable.aure_person, subtitle = row.number.takeIf { row.name != null },
+                            onClick = { number = row.number.toDialInput() },
+                        )
+                    }
                 }
             }
+            Spacer(Modifier.weight(1f))
+            OutlinedTextField(
+                value = number, onValueChange = { number = it.toDialInput() }, singleLine = true, shape = AureShapes.large,
+                label = { Text(stringResource(R.string.phone_number)) },
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = scheme.surface, unfocusedContainerColor = scheme.surface),
+                trailingIcon = {
+                    AureIconButton(
+                        R.drawable.aure_erase, stringResource(R.string.delete_digit), { number = number.dropLast(1) },
+                        modifier = Modifier.padding(end = 6.dp), enabled = number.isNotEmpty(), onLongClick = { number = "" },
+                    )
+                },
+            )
+            DigitGrid(
+                letters = stringResource(R.string.keypad_letters).split('|'),
+                onZeroHold = { if (number.isEmpty()) number = "+" },
+            ) { number = (number + it).toDialInput() }
+            AureAction(
+                stringResource(if (isDefault) R.string.make_call else R.string.open_dialer),
+                onClick = { onDial(number) }, modifier = Modifier.fillMaxWidth(), icon = R.drawable.aure_answer,
+                enabled = number.isNotBlank() && number != "+",
+                color = scheme.primary, ink = scheme.onPrimary,
+            )
         }
     }
 }
@@ -93,7 +98,7 @@ internal fun DigitGrid(letters: List<String>? = null, onZeroHold: (() -> Unit)? 
                 digits.forEach { digit ->
                     val hint = letters?.getOrNull(digit - '2') ?: "+".takeIf { digit == '0' && onZeroHold != null }
                     Column(
-                        Modifier.weight(1f).clip(AureShapes.medium).background(scheme.surfaceContainer)
+                        Modifier.weight(1f).clip(CircleShape).background(if (compact) scheme.surfaceContainer else scheme.surface)
                             .pressable(onLongClick = onZeroHold.takeIf { digit == '0' }, onClick = { onDigit(digit) })
                             .heightIn(min = if (compact) 48.dp else 63.dp).padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,

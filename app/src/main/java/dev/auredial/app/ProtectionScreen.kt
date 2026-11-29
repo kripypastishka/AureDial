@@ -61,13 +61,11 @@ internal fun ProtectionPage(store: RuleStore, held: Boolean, requestRole: () -> 
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "heading") {
-            AureHeading(stringResource(R.string.protect), trailing = {
-                AureAvatar(null, glyph = R.drawable.aure_shield, size = 49.dp)
-            })
+            AureHeading(stringResource(R.string.protect), Modifier.padding(vertical = 8.dp))
         }
         val current = rules
         item(key = "status") {

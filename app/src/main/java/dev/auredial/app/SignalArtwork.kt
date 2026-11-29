@@ -10,8 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -34,20 +32,13 @@ private fun signalPhase(active: Boolean, durationMillis: Int): State<Float>? {
 internal fun CallSignal(modifier: Modifier, accent: Color, ringing: Boolean) {
     val phase = signalPhase(ringing, 2600)
     Canvas(modifier) {
-        val hub = Offset(size.width * 0.79f, size.height * 0.34f)
-        val unit = size.minDimension
-        val beat = 0.5f - 0.5f * cosPhase(phase?.value ?: 0f)
-        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.23f), Color.Transparent), hub, unit * 0.87f))
-        repeat(5) { i ->
-            val radius = unit * (0.18f + i * 0.105f + beat * (0.015f + i * 0.002f))
-            val circle = Size(radius * 2f, radius * 2f)
-            val origin = Offset(hub.x - radius, hub.y - radius)
-            drawCircle(accent.copy(alpha = 0.16f - i * 0.02f), radius, hub, style = Stroke(1.dp.toPx()))
-            drawArc(accent.copy(alpha = 0.77f - i * 0.122f), 25f + i * 37f, 72f + i * 5f,
-                useCenter = false, topLeft = origin, size = circle,
-                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+        val progress = phase?.value ?: 0f
+        val radius = size.minDimension / 2f
+        repeat(2) { index ->
+            val t = (progress + index * 0.5f) % 1f
+            drawCircle(accent.copy(alpha = 0.28f * (1f - t)),
+                radius * (0.67f + t * 0.31f), style = Stroke(1.5.dp.toPx()))
         }
-        drawCircle(accent.copy(alpha = 0.85f), 3.dp.toPx(), hub)
     }
 }
 
@@ -71,5 +62,3 @@ internal fun VoiceWave(modifier: Modifier, accent: Color, playing: Boolean) {
         }
     }
 }
-
-private fun cosPhase(phase: Float) = kotlin.math.cos(phase * (2.0 * PI).toFloat())

@@ -238,7 +238,16 @@ class MainActivity : ComponentActivity() {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (subpage == null) HomeDock(tab, { tab = it }, { openDial("") })
+                if (subpage == null) HomeDock(tab) { tab = it }
+            },
+            floatingActionButton = {
+                if (subpage == null) FloatingActionButton(
+                    onClick = { openDial("") }, shape = AureShapes.large,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    AureGlyph(R.drawable.aure_grid, size = 25.dp, description = stringResource(R.string.dial))
+                }
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -338,7 +347,7 @@ private enum class HomePage(@field:StringRes val title: Int, @field:DrawableRes 
 }
 
 @Composable
-private fun HomeDock(current: HomePage, select: (HomePage) -> Unit, dial: () -> Unit) {
+private fun HomeDock(current: HomePage, select: (HomePage) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surface, contentColor = scheme.onSurface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -349,17 +358,6 @@ private fun HomeDock(current: HomePage, select: (HomePage) -> Unit, dial: () -> 
             ) {
                 DockTab(HomePage.RECENTS, current, select, Modifier.weight(1f))
                 DockTab(HomePage.CONTACTS, current, select, Modifier.weight(1f))
-                Column(
-                    Modifier.weight(1f).clip(AureShapes.medium).pressable(onClick = dial)
-                        .padding(horizontal = 2.dp, vertical = 3.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Box(Modifier.size(46.dp, 37.dp).clip(AureShapes.small).background(scheme.primary), contentAlignment = Alignment.Center) {
-                        AureGlyph(R.drawable.aure_grid, tint = scheme.onPrimary, size = 21.dp)
-                    }
-                    Text(stringResource(R.string.dial), style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                }
                 DockTab(HomePage.PROTECTION, current, select, Modifier.weight(1f))
                 DockTab(HomePage.SETTINGS, current, select, Modifier.weight(1f))
             }
@@ -376,10 +374,10 @@ private fun DockTab(page: HomePage, current: HomePage, select: (HomePage) -> Uni
     )
     Column(
         modifier.clip(AureShapes.medium).selectable(selected, role = Role.Tab, onClick = { select(page) })
-            .padding(horizontal = 2.dp, vertical = 5.dp),
+            .heightIn(min = 58.dp).padding(horizontal = 2.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(45.dp, 33.dp).clip(AureShapes.small).background(fill), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(60.dp, 30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(fill), contentAlignment = Alignment.Center) {
             AureGlyph(page.icon, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant, size = 21.dp)
         }
         Text(stringResource(page.title), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
