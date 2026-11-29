@@ -127,8 +127,8 @@ internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onD
                     ) {
                         header()
                         Spacer(Modifier.weight(1f))
-                        input()
                         DialSuggestions(matches, select)
+                        input()
                         keys()
                     }
                 }
