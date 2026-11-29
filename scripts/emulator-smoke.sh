@@ -481,6 +481,11 @@ retry 30 ui_node "Принять" true
 retry 30 ui_node "Разговор"
 retry 30 ui_node "Фото контакта"
 capture connected-ru
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+retry 30 ui_node "Завершить"
+capture connected-landscape
+adb shell settings put system user_rotation 0
 retry 30 ui_node "Завершить" true
 retry 30 call_ended
 retry 30 ui_node "Недавние" true

@@ -22,10 +22,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import dev.auredial.domain.t9Matches
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,6 +75,16 @@ internal fun DirectoryPage(
         }
     }
 
+    val locale = LocalConfiguration.current.locales[0]
+    val sections = remember(visible, history, locale) {
+        val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(locale).withZone(ZoneId.systemDefault())
+        visible.groupBy { row ->
+            if (history) row.callDate?.let { dateFormat.format(Instant.ofEpochMilli(it)) }.orEmpty()
+            else row.name.orEmpty().trimStart().take(1).uppercase(locale)
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
@@ -92,7 +109,7 @@ internal fun DirectoryPage(
             item(key = "search") {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.search)) }, singleLine = true,
+                    label = { Text(stringResource(R.string.search)) }, singleLine = true,
                     shape = AureShapes.medium,
                     leadingIcon = { AureGlyph(R.drawable.aure_search) },
                     trailingIcon = if (query.isBlank()) null else ({
@@ -135,8 +152,14 @@ internal fun DirectoryPage(
                         }
                     }
                 }
-                else -> items(visible, key = { it.key }, contentType = { "person" }) { row ->
-                    DirectoryRow(row, revision, { onDetails(row) }, { onCall(row.number) })
+                else -> sections.forEach { (label, members) ->
+                    if (label.isNotBlank()) item(key = "section-$label", contentType = "heading") {
+                        Text(label, Modifier.padding(top = 10.dp).semantics { heading() },
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                    items(members, key = { it.key }, contentType = { "person" }) { row ->
+                        DirectoryRow(row, revision, { onDetails(row) }, { onCall(row.number) })
+                    }
                 }
             }
         }

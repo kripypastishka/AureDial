@@ -365,17 +365,16 @@ private fun CallTile(
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
-    Row(
+    Column(
         modifier.clip(AureShapes.medium).background(color)
             .pressable(enabled, onClick = onClick).semantics { this.selected = selected }
-            .heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(min = 70.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        AureGlyph(glyph, size = 22.dp, tint = if (enabled) scheme.primary else ink)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        AureGlyph(glyph, size = 23.dp, tint = if (enabled) scheme.primary else ink)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

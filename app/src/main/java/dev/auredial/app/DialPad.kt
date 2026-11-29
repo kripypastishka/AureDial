@@ -12,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -91,6 +93,7 @@ internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onD
 @Composable
 internal fun DigitGrid(letters: List<String>? = null, onZeroHold: (() -> Unit)? = null, onDigit: (Char) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val view = LocalView.current
     val compact = letters == null
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
         listOf("123", "456", "789", "*0#").forEach { digits ->
@@ -99,7 +102,10 @@ internal fun DigitGrid(letters: List<String>? = null, onZeroHold: (() -> Unit)? 
                     val hint = letters?.getOrNull(digit - '2') ?: "+".takeIf { digit == '0' && onZeroHold != null }
                     Column(
                         Modifier.weight(1f).clip(CircleShape).background(if (compact) scheme.surfaceContainer else scheme.surface)
-                            .pressable(onLongClick = onZeroHold.takeIf { digit == '0' }, onClick = { onDigit(digit) })
+                            .pressable(onLongClick = onZeroHold.takeIf { digit == '0' }, onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onDigit(digit)
+                            })
                             .heightIn(min = if (compact) 48.dp else 63.dp).padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
