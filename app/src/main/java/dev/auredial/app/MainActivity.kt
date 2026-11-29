@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
     private val screening=mutableStateOf(false)
     private val dialer=mutableStateOf(false)
     private val revision=mutableIntStateOf(0)
+    private companion object {
+        const val PENDING_DIAL = "pending_external_dial_number"
+    }
     private class DialRequest(val number: String)
     private var externalDial by mutableStateOf<DialRequest?>(null)
     private val roleRequest=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){refresh()}
@@ -168,7 +171,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null || !savedInstanceState.containsKey(PENDING_DIAL)) {
+            handleIntent(intent)
+        } else {
+            externalDial = savedInstanceState.getString(PENDING_DIAL)?.let(::DialRequest)
+        }
         val store = RuleStore(this)
         setContent {
             AureTheme {
@@ -210,7 +217,6 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf(HomePage.RECENTS) }
         var subpage by rememberSaveable { mutableStateOf(dialRequest?.let { HomePage.DIAL }) }
         var dialNumber by rememberSaveable { mutableStateOf(dialRequest?.number.orEmpty()) }
-        var lastDialRequest by remember { mutableStateOf(dialRequest) }
         var dialSession by rememberSaveable { mutableIntStateOf(0) }
         var details by remember { mutableStateOf<PhoneRow?>(null) }
         var recordingLink by rememberSaveable { mutableStateOf<RecordingLink?>(null) }
@@ -228,10 +234,10 @@ class MainActivity : ComponentActivity() {
 
         BackHandler(enabled = subpage != null, onBack = back)
         LaunchedEffect(dialRequest) {
-            if (dialRequest != null && lastDialRequest !== dialRequest) {
-                lastDialRequest = dialRequest
+            if (dialRequest != null && externalDial === dialRequest) {
                 details = null
                 openDial(dialRequest.number)
+                externalDial = null
             }
         }
         Scaffold(
@@ -320,6 +326,12 @@ class MainActivity : ComponentActivity() {
                 subpage = HomePage.RECORDING
             })
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A configuration change can occur before Compose first presents an external number.
+        outState.putString(PENDING_DIAL, externalDial?.number)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -190,7 +190,16 @@ if retry 30 ui_node "+1$number"; then
     retry 25 ui_node "+1$number"
     adb shell am start -W -a android.intent.action.DIAL -d "tel:+12025550199" -n "$package/.MainActivity"
     retry 25 ui_node "+12025550199"
-    echo "PASS: a cold launch and a second ACTION_DIAL pre-fill the keypad, and digit entry and deletion update it"
+    retry 25 ui_node "8" true
+    adb shell settings put system accelerometer_rotation 0
+    adb shell settings put system user_rotation 1
+    retry 20 in_landscape
+    retry 25 ui_node "+120255501998"
+    adb shell input keyevent KEYCODE_BACK
+    retry 25 ui_node "Recents"
+    adb shell settings put system user_rotation 0
+    retry 25 ui_node "Contacts"
+    echo "PASS: external numbers open once; edits survive rotation and Back returns to Recents"
 else
     keypad_passed=false
 fi
