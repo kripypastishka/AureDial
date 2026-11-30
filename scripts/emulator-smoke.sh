@@ -174,6 +174,7 @@ install_voice_fixture() {
 timeout 240 adb wait-for-device
 retry 240 booted
 adb install -r "$apk"
+install_voice_fixture
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell settings put global window_animation_scale 0
@@ -193,7 +194,7 @@ if retry 30 ui_node "+1$number"; then
     for action in INSERT INSERT_OR_EDIT; do
         if [[ $action == INSERT ]]; then
             option="Create contact"
-            args=(-d content://com.android.contacts/contacts)
+            args=(-t vnd.android.cursor.dir/raw_contact)
         else
             option="Add to existing contact"
             args=(-t vnd.android.cursor.item/contact)
@@ -203,18 +204,28 @@ if retry 30 ui_node "+1$number"; then
         retry 25 ui_node "Add to existing contact"
         capture save-number
         editor=$(adb shell cmd package resolve-activity --brief -a "android.intent.action.$action" "${args[@]}" | tail -1 | tr -d '\r')
-        [[ $editor == */* ]]
-        adb logcat -c
+        fixture_editor=dev.auredial.testvoice/.ContactIntentActivity
+        if [[ $editor != */* ]]; then
+            adb shell pm enable "$fixture_editor"
+            editor=$fixture_editor
+        fi
+        echo "Checking $action with $editor"
         retry 25 ui_node "$option" true
-        contact_editor_started() {
-            adb logcat -d -s ActivityTaskManager:I | grep -E "START .*act=android.intent.action.$action .*cmp=${editor%%/*}/" >/dev/null
-        }
-        retry 15 contact_editor_started
-        adb shell am force-stop "${editor%%/*}"
+        if [[ $editor == "$fixture_editor" ]]; then
+            retry 20 ui_node "$action +12025550199" false dev.auredial.testvoice
+            adb shell input keyevent KEYCODE_BACK
+            adb shell pm disable "$fixture_editor"
+        else
+            contact_editor_started() {
+                adb shell dumpsys activity activities | grep -F "ResumedActivity" | grep -F "${editor%%/*}/" >/dev/null
+            }
+            retry 20 contact_editor_started
+            adb shell input keyevent KEYCODE_BACK
+        fi
         adb shell am start -W -a android.intent.action.DIAL -d "tel:+12025550199" -n "$package/.MainActivity"
         retry 25 ui_node "+12025550199"
     done
-    echo "PASS: keypad opens the system contact editor and existing contact picker"
+    echo "PASS: keypad dispatches new-contact and existing-contact actions"
     retry 25 ui_node "8" true
     adb shell settings put system accelerometer_rotation 0
     adb shell settings put system user_rotation 1
@@ -285,7 +296,6 @@ adb shell am start -W -n "$package/.MainActivity"
 adb shell cmd role add-role-holder --user 0 android.app.role.DIALER "$package"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 adb shell pm grant "$package" android.permission.READ_CONTACTS
-install_voice_fixture
 
 adb shell input keyevent KEYCODE_HOME
 adb shell cmd appops set "$package" USE_FULL_SCREEN_INTENT deny

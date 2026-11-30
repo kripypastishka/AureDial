@@ -46,7 +46,7 @@ private fun Context.openContactEditor(number: String? = null, existing: Boolean 
     val intent = if (existing) {
         Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
     } else {
-        Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+        Intent(Intent.ACTION_INSERT).setType(ContactsContract.RawContacts.CONTENT_TYPE)
     }
     if (number != null) intent.putExtra(ContactsContract.Intents.Insert.PHONE, number)
     intent.putExtra("finishActivityOnSaveCompleted", true)
