@@ -1,6 +1,9 @@
 package dev.auredial.app
 
 import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import android.os.Bundle
 import android.os.SystemClock
 import android.telecom.Call
@@ -279,6 +282,8 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
     val scheme = MaterialTheme.colorScheme
     val active = call.state == Call.STATE_ACTIVE
     val held = call.state == Call.STATE_HOLDING
+    val context = LocalContext.current
+    var bluetoothOpen by remember(call.id) { mutableStateOf(false) }
     var routesOpen by remember(call.id) { mutableStateOf(false) }
 
     AureCard {
@@ -315,6 +320,8 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
                             stringResource(R.string.audio_output), R.drawable.aure_sound, Modifier.weight(1f),
                             enabled = active && ui.routes.isNotEmpty(), subtitle = current?.name,
                         ) { routesOpen = true }
+                        CallTile(stringResource(R.string.route_bluetooth), R.drawable.aure_bluetooth, Modifier.weight(1f),
+                            enabled = active, selected = current?.bluetooth == true) { bluetoothOpen = true }
                         CallTile(stringResource(R.string.route_speaker), R.drawable.aure_sound, Modifier.weight(1f),
                             enabled = active && current != null && ui.routes.any { it.speaker } && ui.routes.any { !it.speaker },
                             selected = current?.speaker == true, onClick = CallRuntime::toggleSpeaker)
@@ -341,10 +348,30 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
             }
         }
     }
+    if (bluetoothOpen && active) {
+        AureSheet(onDismiss = { bluetoothOpen = false }) {
+            Text(stringResource(R.string.route_bluetooth), style = MaterialTheme.typography.headlineSmall)
+            val devices = ui.routes.filter { it.bluetooth }
+            if (devices.isEmpty()) {
+                Text(stringResource(R.string.no_call_headset), color = scheme.onSurfaceVariant)
+            }
+            devices.forEach { device ->
+                AureOption(device.name, R.drawable.aure_bluetooth, selected = device.key == ui.currentRoute, onClick = {
+                    bluetoothOpen = false
+                    if (device.key != ui.currentRoute) CallRuntime.route(device.key)
+                })
+            }
+            AureOption(stringResource(R.string.connect_device), R.drawable.aure_plus, onClick = {
+                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }.onFailure {
+                    Toast.makeText(context, R.string.action_failed, Toast.LENGTH_SHORT).show()
+                }
+            })
+        }
+    }
     if (routesOpen && active) {
         AureChoiceSheet(
             stringResource(R.string.audio_output), ui.currentRoute,
-            ui.routes.map { SheetChoice(it.key, it.name, R.drawable.aure_sound) },
+            ui.routes.map { SheetChoice(it.key, it.name, if (it.bluetooth) R.drawable.aure_bluetooth else R.drawable.aure_sound) },
             onDismiss = { routesOpen = false },
             onChoose = { key -> if (key != null && key != ui.currentRoute) CallRuntime.route(key) },
         )

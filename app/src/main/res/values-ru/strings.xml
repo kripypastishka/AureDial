@@ -180,4 +180,9 @@
     <string name="voice_reset">Сбросить настройки диктора</string>
     <string name="voice_reset_confirm">Восстановить стандартные настройки диктора?</string>
     <string name="save_action">Сохранить</string>
+<string name="create_contact">Создать контакт</string>
+<string name="add_to_existing_contact">Добавить к существующему контакту</string>
+<string name="connect_device">Подключить устройство</string>
+<string name="no_call_headset">Нет доступной Bluetooth-гарнитуры для звонков.</string>
+<string name="route_change_failed">Не удалось переключить звук вызова.</string>
 </resources>

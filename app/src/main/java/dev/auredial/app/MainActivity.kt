@@ -310,7 +310,7 @@ class MainActivity : ComponentActivity() {
                             HomePage.VOICE -> VoicePage(back, ::notify)
                             HomePage.RECORDING -> RecordingPage(back, recordingLink, inCall, ::notify)
                             HomePage.DIAL -> key(dialSession) {
-                                DialPage(dialNumber, defaultPhone, back) { if (place(it)) back() else notify(R.string.action_failed) }
+                                DialPage(dialNumber, defaultPhone, revision, back) { if (place(it)) back() else notify(R.string.action_failed) }
                             }
                         }
                     }

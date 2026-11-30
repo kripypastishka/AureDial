@@ -1,7 +1,9 @@
 package dev.auredial.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.provider.CallLog
 import android.provider.ContactsContract
@@ -39,6 +41,34 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val CallTypes = listOf(null, CallLog.Calls.MISSED_TYPE, CallLog.Calls.BLOCKED_TYPE)
+
+private fun Context.openContactEditor(number: String? = null, existing: Boolean = false) {
+    val intent = if (existing) {
+        Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+    } else {
+        Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+    }
+    if (number != null) intent.putExtra(ContactsContract.Intents.Insert.PHONE, number)
+    intent.putExtra("finishActivityOnSaveCompleted", true)
+    runCatching { startActivity(intent) }.onFailure {
+        Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+internal fun SaveNumberOptions(number: String, onChoose: () -> Unit) {
+    val context = LocalContext.current
+    Text(stringResource(R.string.save_contact), style = MaterialTheme.typography.headlineSmall)
+    Text(number, style = MaterialTheme.typography.titleMedium)
+    AureOption(stringResource(R.string.create_contact), R.drawable.aure_person_add, onClick = {
+        onChoose()
+        context.openContactEditor(number)
+    })
+    AureOption(stringResource(R.string.add_to_existing_contact), R.drawable.aure_person, onClick = {
+        onChoose()
+        context.openContactEditor(number, existing = true)
+    })
+}
 
 @Composable
 internal fun DirectoryPage(
@@ -91,7 +121,13 @@ internal fun DirectoryPage(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "heading") {
-            AureHeading(pageTitle, Modifier.padding(vertical = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { AureHeading(pageTitle, Modifier.padding(vertical = 8.dp)) }
+                if (!history) {
+                    AureIconButton(R.drawable.aure_person_add, stringResource(R.string.create_contact),
+                        onClick = { context.openContactEditor() })
+                }
+            }
         }
         if (history && setup != CallSetup.READY) {
             item(key = "setup") { CallSetupCard(setup, onSetup) }
@@ -234,6 +270,7 @@ internal fun NumberDetails(
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     var confirmBlock by remember(row.key) { mutableStateOf(false) }
+    var saveNumber by remember(row.key) { mutableStateOf(false) }
     var showHistory by remember(row.key) { mutableStateOf(false) }
     var saving by remember(row.key) { mutableStateOf(false) }
     fun open(intent: Intent) {
@@ -260,6 +297,10 @@ internal fun NumberDetails(
     }
 
     AureSheet(onDismiss = { if (!saving) onDismiss() }) {
+        if (saveNumber) {
+            SaveNumberOptions(row.number, onDismiss)
+            return@AureSheet
+        }
         if (showHistory) {
             CallHistorySection(row, { showHistory = false }, openRecordings)
             return@AureSheet
@@ -298,9 +339,8 @@ internal fun NumberDetails(
                             val contact = row.contactUri
                             AureOption(stringResource(if (contact == null) R.string.save_contact else R.string.edit_contact),
                                 R.drawable.aure_edit, onClick = {
-                                    open(if (contact != null) Intent(Intent.ACTION_EDIT, contact)
-                                    else Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
-                                        .putExtra(ContactsContract.Intents.Insert.PHONE, row.number))
+                                    if (contact != null) open(Intent(Intent.ACTION_EDIT, contact))
+                                    else saveNumber = true
                                 })
                             if (context.isDialer() && context.hasPermission(Manifest.permission.READ_CALL_LOG)) {
                                 AureOption(stringResource(R.string.number_history), R.drawable.aure_recent, { showHistory = true })

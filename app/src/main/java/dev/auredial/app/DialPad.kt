@@ -29,12 +29,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onDial: (String) -> Unit) {
+internal fun DialPage(initial: String, isDefault: Boolean, revision: Int, back: () -> Unit, onDial: (String) -> Unit) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     var number by rememberSaveable { mutableStateOf(initial.toDialInput()) }
     var contacts by remember { mutableStateOf(emptyList<PhoneRow>()) }
-    LaunchedEffect(Unit) {
+    var saveNumber by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(revision) {
         contacts = withContext(Dispatchers.IO) {
             runCatching { readPeople(context, false) }.getOrDefault(emptyList())
         }
@@ -44,7 +45,13 @@ internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onD
             .filter { t9Matches(number, it.name, it.number) }.take(3).toList()
     }
     val header: @Composable () -> Unit = {
-        PageTop(stringResource(R.string.dial), back, closeLabel = stringResource(R.string.close_keypad))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                PageTop(stringResource(R.string.dial), back, closeLabel = stringResource(R.string.close_keypad))
+            }
+            AureIconButton(R.drawable.aure_person_add, stringResource(R.string.save_contact),
+                onClick = { saveNumber = true }, enabled = number.any(Char::isDigit))
+        }
         if (!isDefault) {
             Text(stringResource(R.string.dial_note), Modifier.fillMaxWidth(),
                 color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -76,6 +83,9 @@ internal fun DialPage(initial: String, isDefault: Boolean, back: () -> Unit, onD
             onClick = { onDial(number) }, modifier = Modifier.fillMaxWidth(), icon = R.drawable.aure_answer,
             enabled = number.isNotBlank() && number != "+", color = scheme.primary, ink = scheme.onPrimary,
         )
+    }
+    if (saveNumber) {
+        AureSheet(onDismiss = { saveNumber = false }) { SaveNumberOptions(number) { saveNumber = false } }
     }
     val select: (PhoneRow) -> Unit = { number = it.number.toDialInput() }
 

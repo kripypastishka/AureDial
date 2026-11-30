@@ -190,6 +190,31 @@ if retry 30 ui_node "+1$number"; then
     retry 25 ui_node "+1$number"
     adb shell am start -W -a android.intent.action.DIAL -d "tel:+12025550199" -n "$package/.MainActivity"
     retry 25 ui_node "+12025550199"
+    for action in INSERT INSERT_OR_EDIT; do
+        if [[ $action == INSERT ]]; then
+            option="Create contact"
+            args=(-d content://com.android.contacts/contacts)
+        else
+            option="Add to existing contact"
+            args=(-t vnd.android.cursor.item/contact)
+        fi
+        retry 25 ui_node "Save contact" true
+        retry 25 ui_node "Create contact"
+        retry 25 ui_node "Add to existing contact"
+        capture save-number
+        editor=$(adb shell cmd package resolve-activity --brief -a "android.intent.action.$action" "${args[@]}" | tail -1 | tr -d '\r')
+        [[ $editor == */* ]]
+        adb logcat -c
+        retry 25 ui_node "$option" true
+        contact_editor_started() {
+            adb logcat -d -s ActivityTaskManager:I | grep -E "START .*act=android.intent.action.$action .*cmp=${editor%%/*}/" >/dev/null
+        }
+        retry 15 contact_editor_started
+        adb shell am force-stop "${editor%%/*}"
+        adb shell am start -W -a android.intent.action.DIAL -d "tel:+12025550199" -n "$package/.MainActivity"
+        retry 25 ui_node "+12025550199"
+    done
+    echo "PASS: keypad opens the system contact editor and existing contact picker"
     retry 25 ui_node "8" true
     adb shell settings put system accelerometer_rotation 0
     adb shell settings put system user_rotation 1
@@ -316,6 +341,11 @@ retry 30 ui_node "Back to call" true
 retry 30 call_activity_resumed
 retry 30 ui_node "Call in progress"
 echo "PASS: the app reopens an active call"
+retry 30 ui_node "Bluetooth" true
+retry 30 ui_node "No Bluetooth headset is available for calls."
+retry 30 ui_node "Connect a device"
+capture bluetooth-devices
+adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Audio output" true
 retry 30 ui_node "Speaker"
 capture audio-output
@@ -375,6 +405,7 @@ retry 30 ui_node "All" true
 # at Android's reduced-motion setting.
 adb shell settings put global animator_duration_scale 1
 retry 30 ui_node "Contacts" true
+retry 30 ui_node "Create contact"
 retry 30 ui_node "All contacts"
 retry 30 ui_node "Atlas Support"
 retry 30 ui_node "Mira Chen"

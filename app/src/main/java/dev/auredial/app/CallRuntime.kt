@@ -1,6 +1,7 @@
 package dev.auredial.app
 
 import android.Manifest
+import android.widget.Toast
 import android.content.pm.ServiceInfo
 import android.app.Notification
 import android.app.NotificationChannel
@@ -46,7 +47,7 @@ data class CallView(val id: String, val name: String?, val number: String?, val 
                     val accounts: List<Pair<PhoneAccountHandle, String>>,
                     val fromContacts: Boolean = false, val accountLabel: String? = null,
                     val ftcWarning: Boolean = false, val photo: ContactPhoto? = null)
-data class RouteView(val key: String, val name: String, val speaker: Boolean = false)
+data class RouteView(val key: String, val name: String, val speaker: Boolean = false, val bluetooth: Boolean = false)
 data class CallUi(val calls: List<CallView> = emptyList(), val muted: Boolean = false,
                   val routes: List<RouteView> = emptyList(), val currentRoute: String? = null,
                   val canAddCall: Boolean = false)
@@ -250,9 +251,21 @@ class AureInCallService : InCallService() {
     }
 
     private fun publish() {
-        val routes=if(Build.VERSION.SDK_INT>=34) endpoints.map { RouteView(it.identifier.toString(),it.endpointName.toString(),it.endpointType == CallEndpoint.TYPE_SPEAKER) } else
-            listOf(CallAudioState.ROUTE_EARPIECE to R.string.route_earpiece,CallAudioState.ROUTE_SPEAKER to R.string.route_speaker,CallAudioState.ROUTE_WIRED_HEADSET to R.string.route_wired,CallAudioState.ROUTE_BLUETOOTH to R.string.route_bluetooth)
-                .filter { legacyMask and it.first != 0 }.map { RouteView(it.first.toString(),getString(it.second),it.first == CallAudioState.ROUTE_SPEAKER) }
+        val routes = if (Build.VERSION.SDK_INT >= 34) {
+            endpoints.map {
+                RouteView(it.identifier.toString(), it.endpointName.toString(),
+                    speaker = it.endpointType == CallEndpoint.TYPE_SPEAKER,
+                    bluetooth = it.endpointType == CallEndpoint.TYPE_BLUETOOTH)
+            }
+        } else {
+            listOf(CallAudioState.ROUTE_EARPIECE to R.string.route_earpiece,
+                CallAudioState.ROUTE_SPEAKER to R.string.route_speaker,
+                CallAudioState.ROUTE_WIRED_HEADSET to R.string.route_wired,
+                CallAudioState.ROUTE_BLUETOOTH to R.string.route_bluetooth)
+                .filter { legacyMask and it.first != 0 }
+                .map { (route, label) -> RouteView(route.toString(), getString(label),
+                    speaker = route == CallAudioState.ROUTE_SPEAKER, bluetooth = route == CallAudioState.ROUTE_BLUETOOTH) }
+        }
         CallRuntime.publish(this,CallUi(live().map(::view),muted,routes,if(Build.VERSION.SDK_INT>=34) endpointKey else legacyRoute.toString(), canAddCall()))
     }
     private fun refresh() {
@@ -414,15 +427,23 @@ class AureInCallService : InCallService() {
         if(live().none { it.call.state==Call.STATE_ACTIVE }) return
         runCatching {
             if(Build.VERSION.SDK_INT>=34) requestRoute34(key)
-            else key.toIntOrNull()?.takeIf { it in listOf(1,2,4,8) && legacyMask and it!=0 }?.let { setAudioRoute(it) }
-        }
+            else {
+                val route = key.toIntOrNull()?.takeIf { it in listOf(1, 2, 4, 8) && legacyMask and it != 0 }
+                if (route != null) setAudioRoute(route) else routeFailure()
+            }
+        }.onFailure { routeFailure() }
     }
+
+    private fun routeFailure() {
+        Toast.makeText(this, R.string.route_change_failed, Toast.LENGTH_SHORT).show()
+    }
+
     @RequiresApi(34)
     private fun requestRoute34(key:String) {
-        val endpoint=endpoints.firstOrNull { it.identifier.toString()==key } ?: return
+        val endpoint=endpoints.firstOrNull { it.identifier.toString()==key } ?: return routeFailure()
         requestCallEndpointChange(endpoint,mainExecutor,object:OutcomeReceiver<Void,CallEndpointException>{
             override fun onResult(result:Void?) = Unit
-            override fun onError(error:CallEndpointException) = Unit
+            override fun onError(error:CallEndpointException) = routeFailure()
         })
     }
     private fun callAccounts(details: Call.Details): List<Pair<PhoneAccountHandle, String>> {
