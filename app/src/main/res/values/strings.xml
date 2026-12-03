@@ -187,4 +187,6 @@
 <string name="connect_device">Connect a device</string>
 <string name="no_call_headset">No Bluetooth headset is available for calls.</string>
 <string name="route_change_failed">Could not switch call audio.</string>
+<string name="missed_notification_channel">Missed calls</string>
+<string name="missed_count">Missed calls: %1$d</string>
 </resources>

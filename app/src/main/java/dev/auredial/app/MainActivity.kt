@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     }
     private class DialRequest(val number: String)
     private var externalDial by mutableStateOf<DialRequest?>(null)
+    private var openMissed by mutableStateOf(false)
     private val roleRequest=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){refresh()}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         getPreferences(MODE_PRIVATE).edit {
@@ -146,7 +147,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent:Intent) {
-        if (intent.action == Intent.ACTION_DIAL) {
+        if (intent.component?.className == MISSED_ACTIVITY) {
+            externalDial = null
+            openMissed = true
+            acknowledgeMissedCalls(this)
+        } else if (intent.action == Intent.ACTION_DIAL) {
+            openMissed = false
             val number = intent.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart?.take(64).orEmpty()
             externalDial = DialRequest(number)
         }
@@ -174,6 +180,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || !savedInstanceState.containsKey(PENDING_DIAL)) {
             handleIntent(intent)
         } else {
+            openMissed = savedInstanceState.getBoolean("pending_missed")
             externalDial = savedInstanceState.getString(PENDING_DIAL)?.let(::DialRequest)
         }
         val store = RuleStore(this)
@@ -232,6 +239,13 @@ class MainActivity : ComponentActivity() {
             subpage = HomePage.DIAL
         }
 
+        LaunchedEffect(openMissed) {
+            if (openMissed) {
+                details = null
+                back()
+                tab = HomePage.RECENTS
+            }
+        }
         BackHandler(enabled = subpage != null, onBack = back)
         LaunchedEffect(dialRequest) {
             if (dialRequest != null && externalDial === dialRequest) {
@@ -280,6 +294,8 @@ class MainActivity : ComponentActivity() {
                         when (destination) {
                             HomePage.RECENTS, HomePage.CONTACTS -> DirectoryPage(
                                 history = destination == HomePage.RECENTS, revision = revision, dialer = defaultPhone,
+                                showMissed = destination == HomePage.RECENTS && openMissed,
+                                onMissedShown = { openMissed = false },
                                 setup = setup, onSetup = ::configureCalls,
                                 request = {
                                     val permission = if (destination == HomePage.RECENTS) Manifest.permission.READ_CALL_LOG
@@ -331,6 +347,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // A configuration change can occur before Compose first presents an external number.
+        outState.putBoolean("pending_missed", openMissed)
         outState.putString(PENDING_DIAL, externalDial?.number)
     }
 

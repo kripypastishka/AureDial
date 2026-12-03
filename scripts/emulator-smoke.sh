@@ -117,6 +117,12 @@ call_ended() {
     ! call_activity_resumed
 }
 
+missed_notification_count() {
+    local keys
+    keys=$(adb shell cmd notification list) || return 1
+    [[ $(awk -F'|' '$2 == "dev.auredial.app" && $3 == 73 {n++} END {print n+0}' <<< "$keys") == "$1" ]]
+}
+
 notification_present() {
     adb shell dumpsys notification > "$output/notifications.txt" &&
         grep -Eq 'NotificationRecord\(.*pkg=dev\.auredial\.app .*id=72 .*channel=incoming_v2' "$output/notifications.txt"
@@ -317,6 +323,7 @@ retry 30 ui_node "Unmute" true
 retry 30 ui_node "Mute"
 retry 30 ui_node "End call" true
 retry 30 call_ended
+missed_notification_count 0
 echo "PASS: Answer in the system notification opens the connected call UI, controls the microphone and ends the call"
 
 adb shell cmd appops set "$package" USE_FULL_SCREEN_INTENT allow
@@ -329,6 +336,7 @@ retry 30 ui_node "Spam complaints · FTC"
 capture incoming-locked
 retry 30 ui_node "Decline" true
 retry 30 call_ended
+missed_notification_count 0
 echo "PASS: a locked screen opens AureDial and Decline rejects the incoming call"
 
 adb shell input keyevent KEYCODE_WAKEUP
@@ -341,6 +349,21 @@ ftc_disabled() {
 }
 retry 15 ftc_disabled
 echo "PASS: cached FTC matches warn on an incoming call, and the source can be disabled"
+
+adb shell input keyevent KEYCODE_HOME
+for count in 1 2; do
+    adb emu gsm call "$number"
+    retry 30 notification_present
+    adb emu gsm cancel "$number"
+    retry 30 call_ended
+    retry 30 missed_notification_count 1
+done
+adb shell cmd statusbar expand-notifications
+retry 30 ui_node "Missed calls: 2" true com.android.systemui
+retry 30 ui_node "Missed"
+retry 30 missed_notification_count 0
+echo "PASS: two unanswered GSM calls update one AureDial notification; tapping opens the missed-call history"
+
 adb emu gsm call "$number"
 retry 30 call_activity_resumed
 retry 35 answer_call

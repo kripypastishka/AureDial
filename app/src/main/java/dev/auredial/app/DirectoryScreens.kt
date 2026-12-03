@@ -74,7 +74,7 @@ internal fun SaveNumberOptions(number: String, onChoose: () -> Unit) {
 internal fun DirectoryPage(
     history: Boolean, revision: Int, dialer: Boolean, setup: CallSetup,
     onSetup: (CallSetup) -> Unit, request: () -> Unit, onDetails: (PhoneRow) -> Unit, onDial: () -> Unit,
-    onCall: (String) -> Unit,
+    onCall: (String) -> Unit, showMissed: Boolean, onMissedShown: () -> Unit,
 ) {
     val context = LocalContext.current
     val allowed = if (history) dialer && context.hasPermission(Manifest.permission.READ_CALL_LOG)
@@ -85,6 +85,13 @@ internal fun DirectoryPage(
     var rows by remember { mutableStateOf<List<PhoneRow>?>(null) }
     var failed by remember { mutableStateOf(false) }
 
+    LaunchedEffect(showMissed) {
+        if (showMissed) {
+            query = ""
+            filter = 1
+            onMissedShown()
+        }
+    }
     LaunchedEffect(revision, allowed, history) {
         failed = false
         if (allowed) {

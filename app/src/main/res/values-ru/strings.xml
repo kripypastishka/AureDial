@@ -185,4 +185,6 @@
 <string name="connect_device">Подключить устройство</string>
 <string name="no_call_headset">Нет доступной Bluetooth-гарнитуры для звонков.</string>
 <string name="route_change_failed">Не удалось переключить звук вызова.</string>
+<string name="missed_notification_channel">Пропущенные звонки</string>
+<string name="missed_count">Пропущенных вызовов: %1$d</string>
 </resources>
