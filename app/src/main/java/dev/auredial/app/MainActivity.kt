@@ -52,8 +52,12 @@ class MainActivity : ComponentActivity() {
     private val screening=mutableStateOf(false)
     private val dialer=mutableStateOf(false)
     private val revision=mutableIntStateOf(0)
+    private companion object {
+        const val PENDING_DIAL = "pending_external_dial_number"
+    }
     private class DialRequest(val number: String)
     private var externalDial by mutableStateOf<DialRequest?>(null)
+    private var openMissed by mutableStateOf(false)
     private val roleRequest=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){refresh()}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         getPreferences(MODE_PRIVATE).edit {
@@ -143,7 +147,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent:Intent) {
-        if (intent.action == Intent.ACTION_DIAL) {
+        if (intent.component?.className == MISSED_ACTIVITY) {
+            externalDial = null
+            openMissed = true
+            acknowledgeMissedCalls(this)
+        } else if (intent.action == Intent.ACTION_DIAL) {
+            openMissed = false
             val number = intent.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart?.take(64).orEmpty()
             externalDial = DialRequest(number)
         }
@@ -168,7 +177,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null || !savedInstanceState.containsKey(PENDING_DIAL)) {
+            handleIntent(intent)
+        } else {
+            openMissed = savedInstanceState.getBoolean("pending_missed")
+            externalDial = savedInstanceState.getString(PENDING_DIAL)?.let(::DialRequest)
+        }
         val store = RuleStore(this)
         setContent {
             AureTheme {
@@ -210,7 +224,6 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf(HomePage.RECENTS) }
         var subpage by rememberSaveable { mutableStateOf(dialRequest?.let { HomePage.DIAL }) }
         var dialNumber by rememberSaveable { mutableStateOf(dialRequest?.number.orEmpty()) }
-        var lastDialRequest by remember { mutableStateOf(dialRequest) }
         var dialSession by rememberSaveable { mutableIntStateOf(0) }
         var details by remember { mutableStateOf<PhoneRow?>(null) }
         var recordingLink by rememberSaveable { mutableStateOf<RecordingLink?>(null) }
@@ -226,19 +239,35 @@ class MainActivity : ComponentActivity() {
             subpage = HomePage.DIAL
         }
 
+        LaunchedEffect(openMissed) {
+            if (openMissed) {
+                details = null
+                back()
+                tab = HomePage.RECENTS
+            }
+        }
         BackHandler(enabled = subpage != null, onBack = back)
         LaunchedEffect(dialRequest) {
-            if (dialRequest != null && lastDialRequest !== dialRequest) {
-                lastDialRequest = dialRequest
+            if (dialRequest != null && externalDial === dialRequest) {
                 details = null
                 openDial(dialRequest.number)
+                externalDial = null
             }
         }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (subpage == null) HomeDock(tab, { tab = it }, { openDial("") })
+                if (subpage == null) HomeDock(tab) { tab = it }
+            },
+            floatingActionButton = {
+                if (subpage == null) FloatingActionButton(
+                    onClick = { openDial("") }, shape = AureShapes.large,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    AureGlyph(R.drawable.aure_grid, size = 25.dp, description = stringResource(R.string.dial))
+                }
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -253,7 +282,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 AnimatedContent(
-                    page, modifier = Modifier.weight(1f).widthIn(max = 610.dp).fillMaxWidth(),
+                    page, modifier = Modifier.weight(1f).widthIn(max = if (page == HomePage.DIAL) 840.dp else 610.dp).fillMaxWidth(),
                     transitionSpec = {
                         val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
                         (fadeIn(tween(180, delayMillis = 45)) + slideInHorizontally(tween(245)) { direction * it / 9 })
@@ -265,6 +294,8 @@ class MainActivity : ComponentActivity() {
                         when (destination) {
                             HomePage.RECENTS, HomePage.CONTACTS -> DirectoryPage(
                                 history = destination == HomePage.RECENTS, revision = revision, dialer = defaultPhone,
+                                showMissed = destination == HomePage.RECENTS && openMissed,
+                                onMissedShown = { openMissed = false },
                                 setup = setup, onSetup = ::configureCalls,
                                 request = {
                                     val permission = if (destination == HomePage.RECENTS) Manifest.permission.READ_CALL_LOG
@@ -295,7 +326,7 @@ class MainActivity : ComponentActivity() {
                             HomePage.VOICE -> VoicePage(back, ::notify)
                             HomePage.RECORDING -> RecordingPage(back, recordingLink, inCall, ::notify)
                             HomePage.DIAL -> key(dialSession) {
-                                DialPage(dialNumber, defaultPhone, back) { if (place(it)) back() else notify(R.string.action_failed) }
+                                DialPage(dialNumber, defaultPhone, revision, back) { if (place(it)) back() else notify(R.string.action_failed) }
                             }
                         }
                     }
@@ -311,6 +342,13 @@ class MainActivity : ComponentActivity() {
                 subpage = HomePage.RECORDING
             })
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A configuration change can occur before Compose first presents an external number.
+        outState.putBoolean("pending_missed", openMissed)
+        outState.putString(PENDING_DIAL, externalDial?.number)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -338,7 +376,7 @@ private enum class HomePage(@field:StringRes val title: Int, @field:DrawableRes 
 }
 
 @Composable
-private fun HomeDock(current: HomePage, select: (HomePage) -> Unit, dial: () -> Unit) {
+private fun HomeDock(current: HomePage, select: (HomePage) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surface, contentColor = scheme.onSurface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -349,17 +387,6 @@ private fun HomeDock(current: HomePage, select: (HomePage) -> Unit, dial: () -> 
             ) {
                 DockTab(HomePage.RECENTS, current, select, Modifier.weight(1f))
                 DockTab(HomePage.CONTACTS, current, select, Modifier.weight(1f))
-                Column(
-                    Modifier.weight(1f).clip(AureShapes.medium).pressable(onClick = dial)
-                        .padding(horizontal = 2.dp, vertical = 3.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Box(Modifier.size(46.dp, 37.dp).clip(AureShapes.small).background(scheme.primary), contentAlignment = Alignment.Center) {
-                        AureGlyph(R.drawable.aure_grid, tint = scheme.onPrimary, size = 21.dp)
-                    }
-                    Text(stringResource(R.string.dial), style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                }
                 DockTab(HomePage.PROTECTION, current, select, Modifier.weight(1f))
                 DockTab(HomePage.SETTINGS, current, select, Modifier.weight(1f))
             }
@@ -376,10 +403,10 @@ private fun DockTab(page: HomePage, current: HomePage, select: (HomePage) -> Uni
     )
     Column(
         modifier.clip(AureShapes.medium).selectable(selected, role = Role.Tab, onClick = { select(page) })
-            .padding(horizontal = 2.dp, vertical = 5.dp),
+            .heightIn(min = 58.dp).padding(horizontal = 2.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(45.dp, 33.dp).clip(AureShapes.small).background(fill), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(60.dp, 30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(fill), contentAlignment = Alignment.Center) {
             AureGlyph(page.icon, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant, size = 21.dp)
         }
         Text(stringResource(page.title), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,

@@ -81,7 +81,7 @@ internal fun VoicePage(back: () -> Unit, onError: (Int) -> Unit) {
                     stringResource(status), icon = if (playing) R.drawable.aure_sound else R.drawable.aure_wave,
                     color = scheme.surface, ink = scheme.onSurface,
                 )
-                VoiceWave(Modifier.fillMaxWidth().height(64.dp), scheme.onPrimaryContainer, playing)
+                VoiceWave(Modifier.fillMaxWidth().height(36.dp), scheme.primary, playing)
                 AureAction(
                     stringResource(if (playing) R.string.stop else R.string.preview),
                     onClick = { if (playing) player.stop() else player.play(settings) },

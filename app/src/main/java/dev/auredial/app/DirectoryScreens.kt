@@ -1,7 +1,9 @@
 package dev.auredial.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.provider.CallLog
 import android.provider.ContactsContract
@@ -22,10 +24,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import dev.auredial.domain.t9Matches
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,11 +42,39 @@ import kotlinx.coroutines.withContext
 
 private val CallTypes = listOf(null, CallLog.Calls.MISSED_TYPE, CallLog.Calls.BLOCKED_TYPE)
 
+private fun Context.openContactEditor(number: String? = null, existing: Boolean = false) {
+    val intent = if (existing) {
+        Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+    } else {
+        Intent(Intent.ACTION_INSERT).setType(ContactsContract.RawContacts.CONTENT_TYPE)
+    }
+    if (number != null) intent.putExtra(ContactsContract.Intents.Insert.PHONE, number)
+    intent.putExtra("finishActivityOnSaveCompleted", true)
+    runCatching { startActivity(intent) }.onFailure {
+        Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+internal fun SaveNumberOptions(number: String, onChoose: () -> Unit) {
+    val context = LocalContext.current
+    Text(stringResource(R.string.save_contact), style = MaterialTheme.typography.headlineSmall)
+    Text(number, style = MaterialTheme.typography.titleMedium)
+    AureOption(stringResource(R.string.create_contact), R.drawable.aure_person_add, onClick = {
+        onChoose()
+        context.openContactEditor(number)
+    })
+    AureOption(stringResource(R.string.add_to_existing_contact), R.drawable.aure_person, onClick = {
+        onChoose()
+        context.openContactEditor(number, existing = true)
+    })
+}
+
 @Composable
 internal fun DirectoryPage(
     history: Boolean, revision: Int, dialer: Boolean, setup: CallSetup,
     onSetup: (CallSetup) -> Unit, request: () -> Unit, onDetails: (PhoneRow) -> Unit, onDial: () -> Unit,
-    onCall: (String) -> Unit,
+    onCall: (String) -> Unit, showMissed: Boolean, onMissedShown: () -> Unit,
 ) {
     val context = LocalContext.current
     val allowed = if (history) dialer && context.hasPermission(Manifest.permission.READ_CALL_LOG)
@@ -48,6 +85,13 @@ internal fun DirectoryPage(
     var rows by remember { mutableStateOf<List<PhoneRow>?>(null) }
     var failed by remember { mutableStateOf(false) }
 
+    LaunchedEffect(showMissed) {
+        if (showMissed) {
+            query = ""
+            filter = 1
+            onMissedShown()
+        }
+    }
     LaunchedEffect(revision, allowed, history) {
         failed = false
         if (allowed) {
@@ -68,16 +112,29 @@ internal fun DirectoryPage(
         }
     }
 
+    val locale = LocalConfiguration.current.locales[0]
+    val sections = remember(visible, history, locale) {
+        val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(locale).withZone(ZoneId.systemDefault())
+        visible.groupBy { row ->
+            if (history) row.callDate?.let { dateFormat.format(Instant.ofEpochMilli(it)) }.orEmpty()
+            else row.name.orEmpty().trimStart().take(1).uppercase(locale)
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "heading") {
-            AureHeading(pageTitle, trailing = {
-                AureAvatar(null, glyph = if (history) R.drawable.aure_recent else R.drawable.aure_contacts,
-                    size = 49.dp)
-            })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { AureHeading(pageTitle, Modifier.padding(vertical = 8.dp)) }
+                if (!history) {
+                    AureIconButton(R.drawable.aure_person_add, stringResource(R.string.create_contact),
+                        onClick = { context.openContactEditor() })
+                }
+            }
         }
         if (history && setup != CallSetup.READY) {
             item(key = "setup") { CallSetupCard(setup, onSetup) }
@@ -104,6 +161,7 @@ internal fun DirectoryPage(
                         }
                     }),
                     colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                     ),
@@ -137,8 +195,14 @@ internal fun DirectoryPage(
                         }
                     }
                 }
-                else -> items(visible, key = { it.key }, contentType = { "person" }) { row ->
-                    DirectoryRow(row, revision, { onDetails(row) }, { onCall(row.number) })
+                else -> sections.forEach { (label, members) ->
+                    if (label.isNotBlank()) item(key = "section-$label", contentType = "heading") {
+                        Text(label, Modifier.padding(top = 10.dp).semantics { heading() },
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                    items(members, key = { it.key }, contentType = { "person" }) { row ->
+                        DirectoryRow(row, revision, { onDetails(row) }, { onCall(row.number) })
+                    }
                 }
             }
         }
@@ -176,11 +240,11 @@ private fun DirectoryRow(row: PhoneRow, revision: Int, open: () -> Unit, call: (
     val description = row.detail.ifBlank { row.number.takeIf { row.name != null }.orEmpty() }
     val glyph = if (row.callType == null) R.drawable.aure_person else directionGlyph(row.callType)
 
-    AureCard {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).clip(AureShapes.large).pressable(onClick = open)
-                .heightIn(min = 74.dp).padding(horizontal = 13.dp, vertical = 10.dp),
+                .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AureAvatar(
@@ -200,6 +264,7 @@ private fun DirectoryRow(row: PhoneRow, revision: Int, open: () -> Unit, call: (
             AureIconButton(R.drawable.aure_answer, stringResource(R.string.call_person, title), call)
         }
         }
+        HorizontalDivider(Modifier.padding(start = 64.dp), color = scheme.outlineVariant)
     }
 }
 
@@ -212,6 +277,7 @@ internal fun NumberDetails(
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     var confirmBlock by remember(row.key) { mutableStateOf(false) }
+    var saveNumber by remember(row.key) { mutableStateOf(false) }
     var showHistory by remember(row.key) { mutableStateOf(false) }
     var saving by remember(row.key) { mutableStateOf(false) }
     fun open(intent: Intent) {
@@ -238,6 +304,10 @@ internal fun NumberDetails(
     }
 
     AureSheet(onDismiss = { if (!saving) onDismiss() }) {
+        if (saveNumber) {
+            SaveNumberOptions(row.number, onDismiss)
+            return@AureSheet
+        }
         if (showHistory) {
             CallHistorySection(row, { showHistory = false }, openRecordings)
             return@AureSheet
@@ -276,9 +346,8 @@ internal fun NumberDetails(
                             val contact = row.contactUri
                             AureOption(stringResource(if (contact == null) R.string.save_contact else R.string.edit_contact),
                                 R.drawable.aure_edit, onClick = {
-                                    open(if (contact != null) Intent(Intent.ACTION_EDIT, contact)
-                                    else Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
-                                        .putExtra(ContactsContract.Intents.Insert.PHONE, row.number))
+                                    if (contact != null) open(Intent(Intent.ACTION_EDIT, contact))
+                                    else saveNumber = true
                                 })
                             if (context.isDialer() && context.hasPermission(Manifest.permission.READ_CALL_LOG)) {
                                 AureOption(stringResource(R.string.number_history), R.drawable.aure_recent, { showHistory = true })

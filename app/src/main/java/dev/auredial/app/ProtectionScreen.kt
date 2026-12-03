@@ -61,17 +61,18 @@ internal fun ProtectionPage(store: RuleStore, held: Boolean, requestRole: () -> 
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "heading") {
-            AureHeading(stringResource(R.string.protect), trailing = {
-                AureAvatar(null, glyph = R.drawable.aure_shield, size = 49.dp)
-            })
+            AureHeading(stringResource(R.string.protect), Modifier.padding(vertical = 8.dp))
         }
         val current = rules
         item(key = "status") {
-            AureCard(color = scheme.secondaryContainer) {
+            val protectionActive = held && current?.enabled == true
+            val fill = if (protectionActive) scheme.secondaryContainer else scheme.surface
+            val ink = if (protectionActive) scheme.onSecondaryContainer else scheme.onSurface
+            AureCard(color = fill) {
                 Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val status = when {
                         !held -> R.string.role_missing
@@ -79,12 +80,13 @@ internal fun ProtectionPage(store: RuleStore, held: Boolean, requestRole: () -> 
                         else -> R.string.protection_off
                     }
                     AureBadge(
-                        stringResource(status), icon = if (held) R.drawable.aure_shield_check else R.drawable.aure_shield_alert,
-                        color = scheme.surface, ink = scheme.onSurface,
+                        stringResource(status), icon = if (protectionActive) R.drawable.aure_shield_check else R.drawable.aure_shield_alert,
+                        color = if (protectionActive) scheme.secondary else scheme.surfaceContainer,
+                        ink = if (protectionActive) scheme.onSecondary else scheme.onSurfaceVariant,
                     )
                     Text(stringResource(R.string.rules_title), style = MaterialTheme.typography.headlineSmall,
-                        color = scheme.onSecondaryContainer)
-                    Text(stringResource(R.string.rules_note), color = scheme.onSecondaryContainer,
+                        color = ink)
+                    Text(stringResource(R.string.rules_note), color = ink,
                         style = MaterialTheme.typography.bodyMedium)
                     if (!held) {
                         AureAction(stringResource(R.string.request_role), requestRole,

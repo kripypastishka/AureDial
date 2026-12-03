@@ -182,4 +182,11 @@
     <string name="voice_reset">Reset voice settings</string>
     <string name="voice_reset_confirm">Restore default voice settings?</string>
     <string name="save_action">Save</string>
+<string name="create_contact">Create contact</string>
+<string name="add_to_existing_contact">Add to existing contact</string>
+<string name="connect_device">Connect a device</string>
+<string name="no_call_headset">No Bluetooth headset is available for calls.</string>
+<string name="route_change_failed">Could not switch call audio.</string>
+<string name="missed_notification_channel">Missed calls</string>
+<string name="missed_count">Missed calls: %1$d</string>
 </resources>

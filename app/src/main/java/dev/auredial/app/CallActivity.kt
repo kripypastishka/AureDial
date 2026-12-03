@@ -1,11 +1,13 @@
 package dev.auredial.app
 
 import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import android.os.Bundle
 import android.os.SystemClock
 import android.telecom.Call
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,7 +30,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -45,16 +47,13 @@ class CallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         showKeypad = savedInstanceState?.getBoolean("keypad") ?: intent.getBooleanExtra("dialpad", false)
         if (savedInstanceState == null) answerFromNotification(intent)
         setContent {
-            AureTheme(onCall = true) {
+            AureTheme {
                 val ui by CallRuntime.state.collectAsStateWithLifecycle()
                 LaunchedEffect(ui.calls.isEmpty()) {
                     if (ui.calls.isEmpty()) {
@@ -163,7 +162,7 @@ private fun OngoingCallScreen(call: CallView, ui: CallUi, keypad: Boolean, toggl
             stringResource(R.string.end_call), { CallRuntime.action(call.id, "end") },
             Modifier.fillMaxWidth().heightIn(min = 57.dp), R.drawable.aure_decline,
             enabled = call.state != Call.STATE_DISCONNECTING,
-            color = Color(0xFFFFAEA8), ink = Color(0xFF481C1E),
+            color = MaterialTheme.colorScheme.error, ink = MaterialTheme.colorScheme.onError,
         )
     }
 }
@@ -206,38 +205,35 @@ internal fun CallIdentity(call: CallView, ringing: Boolean) {
     val accent = if (warning) scheme.error else scheme.primary
     val name = call.name ?: if (ringing) null else call.number
     val title = name ?: stringResource(R.string.unknown_caller)
-    AureCard(color = scheme.surface) {
-        Box(Modifier.fillMaxWidth()) {
-            CallSignal(Modifier.matchParentSize(), accent, ringing)
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AureAvatar(
-                    call.name, size = 59.dp,
-                    glyph = if (warning) R.drawable.aure_shield_alert else R.drawable.aure_person,
-                    color = if (warning) scheme.errorContainer else scheme.primaryContainer,
-                    ink = if (warning) scheme.onErrorContainer else scheme.onPrimaryContainer,
-                    photo = call.photo, preferFullSize = true,
-                )
-                Spacer(Modifier.height(17.dp))
-                Text(title, style = MaterialTheme.typography.displaySmall,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis, color = scheme.onSurface)
-                val number = call.number?.takeIf { it != title }
-                val metadata = listOfNotNull(number, call.accountLabel).joinToString(" · ")
-                if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (call.verificationFailed) {
-                    AureBadge(stringResource(R.string.number_verification_failed), R.drawable.aure_shield_alert,
-                        color = scheme.errorContainer, ink = scheme.onErrorContainer)
-                } else if (call.fromContacts) {
-                    AureBadge(stringResource(R.string.from_contacts), R.drawable.aure_shield_check)
-                }
-                if (call.ftcWarning) {
-                    AureBadge(stringResource(R.string.ftc_call_warning), R.drawable.aure_shield_alert,
-                        color = scheme.errorContainer, ink = scheme.onErrorContainer)
-                }
-            }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = if (ringing) 30.dp else 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(if (ringing) 132.dp else 72.dp), contentAlignment = Alignment.Center) {
+            if (ringing) CallSignal(Modifier.matchParentSize(), accent, true)
+            AureAvatar(
+                call.name, size = if (ringing) 86.dp else 66.dp,
+                glyph = if (warning) R.drawable.aure_shield_alert else R.drawable.aure_person,
+                color = if (warning) scheme.errorContainer else scheme.primaryContainer,
+                ink = if (warning) scheme.onErrorContainer else scheme.onPrimaryContainer,
+                photo = call.photo, preferFullSize = true,
+            )
         }
+        Text(title, textAlign = TextAlign.Center, style = MaterialTheme.typography.displaySmall,
+            color = scheme.onBackground)
+        val number = call.number?.takeIf { it != title }
+        val metadata = listOfNotNull(number, call.accountLabel).joinToString(" · ")
+        if (metadata.isNotBlank()) Text(metadata, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+        if (call.verificationFailed) {
+            AureBadge(stringResource(R.string.number_verification_failed), R.drawable.aure_shield_alert,
+                color = scheme.errorContainer, ink = scheme.onErrorContainer)
+        } else if (call.fromContacts) {
+            AureBadge(stringResource(R.string.from_contacts), R.drawable.aure_shield_check)
+        }
+        if (call.ftcWarning) AureBadge(stringResource(R.string.ftc_call_warning), R.drawable.aure_shield_alert,
+            color = scheme.errorContainer, ink = scheme.onErrorContainer)
     }
 }
 
@@ -286,6 +282,8 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
     val scheme = MaterialTheme.colorScheme
     val active = call.state == Call.STATE_ACTIVE
     val held = call.state == Call.STATE_HOLDING
+    val context = LocalContext.current
+    var bluetoothOpen by remember(call.id) { mutableStateOf(false) }
     var routesOpen by remember(call.id) { mutableStateOf(false) }
 
     AureCard {
@@ -322,6 +320,8 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
                             stringResource(R.string.audio_output), R.drawable.aure_sound, Modifier.weight(1f),
                             enabled = active && ui.routes.isNotEmpty(), subtitle = current?.name,
                         ) { routesOpen = true }
+                        CallTile(stringResource(R.string.route_bluetooth), R.drawable.aure_bluetooth, Modifier.weight(1f),
+                            enabled = active, selected = current?.bluetooth == true) { bluetoothOpen = true }
                         CallTile(stringResource(R.string.route_speaker), R.drawable.aure_sound, Modifier.weight(1f),
                             enabled = active && current != null && ui.routes.any { it.speaker } && ui.routes.any { !it.speaker },
                             selected = current?.speaker == true, onClick = CallRuntime::toggleSpeaker)
@@ -348,10 +348,30 @@ private fun CallDock(call: CallView, ui: CallUi, keypad: Boolean, toggleKeypad: 
             }
         }
     }
+    if (bluetoothOpen && active) {
+        AureSheet(onDismiss = { bluetoothOpen = false }) {
+            Text(stringResource(R.string.route_bluetooth), style = MaterialTheme.typography.headlineSmall)
+            val devices = ui.routes.filter { it.bluetooth }
+            if (devices.isEmpty()) {
+                Text(stringResource(R.string.no_call_headset), color = scheme.onSurfaceVariant)
+            }
+            devices.forEach { device ->
+                AureOption(device.name, R.drawable.aure_bluetooth, selected = device.key == ui.currentRoute, onClick = {
+                    bluetoothOpen = false
+                    if (device.key != ui.currentRoute) CallRuntime.route(device.key)
+                })
+            }
+            AureOption(stringResource(R.string.connect_device), R.drawable.aure_plus, onClick = {
+                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }.onFailure {
+                    Toast.makeText(context, R.string.action_failed, Toast.LENGTH_SHORT).show()
+                }
+            })
+        }
+    }
     if (routesOpen && active) {
         AureChoiceSheet(
             stringResource(R.string.audio_output), ui.currentRoute,
-            ui.routes.map { SheetChoice(it.key, it.name, R.drawable.aure_sound) },
+            ui.routes.map { SheetChoice(it.key, it.name, if (it.bluetooth) R.drawable.aure_bluetooth else R.drawable.aure_sound) },
             onDismiss = { routesOpen = false },
             onChoose = { key -> if (key != null && key != ui.currentRoute) CallRuntime.route(key) },
         )
@@ -372,17 +392,16 @@ private fun CallTile(
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
-    Row(
+    Column(
         modifier.clip(AureShapes.medium).background(color)
             .pressable(enabled, onClick = onClick).semantics { this.selected = selected }
-            .heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(min = 70.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        AureGlyph(glyph, size = 22.dp, tint = if (enabled) scheme.primary else ink)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        AureGlyph(glyph, size = 23.dp, tint = if (enabled) scheme.primary else ink)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

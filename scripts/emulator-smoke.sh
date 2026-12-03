@@ -117,6 +117,12 @@ call_ended() {
     ! call_activity_resumed
 }
 
+missed_notification_count() {
+    local keys
+    keys=$(adb shell cmd notification list) || return 1
+    [[ $(awk -F'|' '$2 == "dev.auredial.app" && $3 == 73 {n++} END {print n+0}' <<< "$keys") == "$1" ]]
+}
+
 notification_present() {
     adb shell dumpsys notification > "$output/notifications.txt" &&
         grep -Eq 'NotificationRecord\(.*pkg=dev\.auredial\.app .*id=72 .*channel=incoming_v2' "$output/notifications.txt"
@@ -132,6 +138,20 @@ capture() {
         mkdir -p "$AURE_TEST_SCREENSHOTS"
         adb exec-out screencap -p > "$AURE_TEST_SCREENSHOTS/$1.png"
     fi
+}
+
+in_landscape() {
+    adb exec-out screencap -p > "$output/orientation.png" || return 1
+    python3 - "$output/orientation.png" <<'PYTHON'
+import struct
+import sys
+with open(sys.argv[1], "rb") as image:
+    header = image.read(24)
+if len(header) != 24 or header[12:16] != b"IHDR":
+    sys.exit(1)
+width, height = struct.unpack(">II", header[16:24])
+sys.exit(0 if width > height else 1)
+PYTHON
 }
 
 preview_called() {
@@ -160,6 +180,7 @@ install_voice_fixture() {
 timeout 240 adb wait-for-device
 retry 240 booted
 adb install -r "$apk"
+install_voice_fixture
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell settings put global window_animation_scale 0
@@ -176,7 +197,51 @@ if retry 30 ui_node "+1$number"; then
     retry 25 ui_node "+1$number"
     adb shell am start -W -a android.intent.action.DIAL -d "tel:+12025550199" -n "$package/.MainActivity"
     retry 25 ui_node "+12025550199"
-    echo "PASS: a cold launch and a second ACTION_DIAL pre-fill the keypad, and digit entry and deletion update it"
+    for action in INSERT INSERT_OR_EDIT; do
+        if [[ $action == INSERT ]]; then
+            option="Create contact"
+            args=(-t vnd.android.cursor.dir/raw_contact)
+        else
+            option="Add to existing contact"
+            args=(-t vnd.android.cursor.item/contact)
+        fi
+        retry 25 ui_node "Save contact" true
+        retry 25 ui_node "Create contact"
+        retry 25 ui_node "Add to existing contact"
+        capture save-number
+        editor=$(adb shell cmd package resolve-activity --brief -a "android.intent.action.$action" "${args[@]}" | tail -1 | tr -d '\r')
+        fixture_editor=dev.auredial.testvoice/.ContactIntentActivity
+        if [[ $editor != */* ]]; then
+            adb shell pm enable "$fixture_editor"
+            editor=$fixture_editor
+        fi
+        echo "Checking $action with $editor"
+        retry 25 ui_node "$option" true
+        if [[ $editor == "$fixture_editor" ]]; then
+            retry 20 ui_node "$action +12025550199" false dev.auredial.testvoice
+            adb shell input keyevent KEYCODE_BACK
+            adb shell pm disable "$fixture_editor"
+        else
+            contact_editor_started() {
+                adb shell dumpsys activity activities | grep -F "ResumedActivity" | grep -F "${editor%%/*}/" >/dev/null
+            }
+            retry 20 contact_editor_started
+            adb shell input keyevent KEYCODE_BACK
+        fi
+        adb shell am start -W -a android.intent.action.DIAL -d "tel:+12025550199" -n "$package/.MainActivity"
+        retry 25 ui_node "+12025550199"
+    done
+    echo "PASS: keypad dispatches new-contact and existing-contact actions"
+    retry 25 ui_node "8" true
+    adb shell settings put system accelerometer_rotation 0
+    adb shell settings put system user_rotation 1
+    retry 20 in_landscape
+    retry 25 ui_node "+120255501998"
+    adb shell input keyevent KEYCODE_BACK
+    retry 25 ui_node "Recents"
+    adb shell settings put system user_rotation 0
+    retry 25 ui_node "Contacts"
+    echo "PASS: external numbers open once; edits survive rotation and Back returns to Recents"
 else
     keypad_passed=false
 fi
@@ -237,7 +302,6 @@ adb shell am start -W -n "$package/.MainActivity"
 adb shell cmd role add-role-holder --user 0 android.app.role.DIALER "$package"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 adb shell pm grant "$package" android.permission.READ_CONTACTS
-install_voice_fixture
 
 adb shell input keyevent KEYCODE_HOME
 adb shell cmd appops set "$package" USE_FULL_SCREEN_INTENT deny
@@ -259,6 +323,7 @@ retry 30 ui_node "Unmute" true
 retry 30 ui_node "Mute"
 retry 30 ui_node "End call" true
 retry 30 call_ended
+missed_notification_count 0
 echo "PASS: Answer in the system notification opens the connected call UI, controls the microphone and ends the call"
 
 adb shell cmd appops set "$package" USE_FULL_SCREEN_INTENT allow
@@ -271,6 +336,7 @@ retry 30 ui_node "Spam complaints · FTC"
 capture incoming-locked
 retry 30 ui_node "Decline" true
 retry 30 call_ended
+missed_notification_count 0
 echo "PASS: a locked screen opens AureDial and Decline rejects the incoming call"
 
 adb shell input keyevent KEYCODE_WAKEUP
@@ -283,6 +349,21 @@ ftc_disabled() {
 }
 retry 15 ftc_disabled
 echo "PASS: cached FTC matches warn on an incoming call, and the source can be disabled"
+
+adb shell input keyevent KEYCODE_HOME
+for count in 1 2; do
+    adb emu gsm call "$number"
+    retry 30 notification_present
+    adb emu gsm cancel "$number"
+    retry 30 call_ended
+    retry 30 missed_notification_count 1
+done
+adb shell cmd statusbar expand-notifications
+retry 30 ui_node "Missed calls: 2" true com.android.systemui
+retry 30 ui_node "Missed"
+retry 30 missed_notification_count 0
+echo "PASS: two unanswered GSM calls update one AureDial notification; tapping opens the missed-call history"
+
 adb emu gsm call "$number"
 retry 30 call_activity_resumed
 retry 35 answer_call
@@ -293,6 +374,11 @@ retry 30 ui_node "Back to call" true
 retry 30 call_activity_resumed
 retry 30 ui_node "Call in progress"
 echo "PASS: the app reopens an active call"
+retry 30 ui_node "Bluetooth" true
+retry 30 ui_node "No Bluetooth headset is available for calls."
+retry 30 ui_node "Connect a device"
+capture bluetooth-devices
+adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Audio output" true
 retry 30 ui_node "Speaker"
 capture audio-output
@@ -352,6 +438,7 @@ retry 30 ui_node "All" true
 # at Android's reduced-motion setting.
 adb shell settings put global animator_duration_scale 1
 retry 30 ui_node "Contacts" true
+retry 30 ui_node "Create contact"
 retry 30 ui_node "All contacts"
 retry 30 ui_node "Atlas Support"
 retry 30 ui_node "Mira Chen"
@@ -385,14 +472,55 @@ retry 30 ui_scroll_to "Remove +12025550188" true
 retry 30 ui_scroll_to "No entries"
 echo "PASS: contact photo in the directory, favorites and number details; initials for a contact without a photo; block-list changes"
 
+# The layout must keep each touch target in place when T9 inserts or removes contacts.
+dial_targets() {
+    python3 - "$output/ui.xml" "$package" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+for label in ("5", "0", "Call"):
+    node = next((n for n in nodes if n.get("package") == sys.argv[2]
+                 and label in (n.get("text"), n.get("content-desc"))), None)
+    if node is None:
+        sys.exit("Dial target missing: " + label)
+    print(label, node.get("bounds"))
+PYTHON
+}
+adb shell wm size 900x1600
+adb shell settings put system font_scale 1.35
 retry 30 ui_node "Dial" true
-for digit in 6 4 7 2; do
-    retry 25 ui_node "$digit" true
-done
-retry 30 ui_scroll_to "Mira Chen" true
+retry 25 ui_node "6" true
+retry 25 ui_node "6"
+initial_targets=$(dial_targets)
+retry 25 ui_node "4" true
+retry 25 ui_node "Mira Chen"
+[[ $(dial_targets) == "$initial_targets" ]]
+capture keypad-t9-compact
+retry 25 ui_node "9" true
+retry 25 ui_node "649"
+[[ $(dial_targets) == "$initial_targets" ]]
+if ui_node "Mira Chen"; then
+    echo "T9 kept a contact after the query stopped matching" >&2
+    exit 1
+fi
+retry 25 ui_node "Delete digit" true
+retry 25 ui_node "Mira Chen"
+for digit in 7 2; do retry 25 ui_node "$digit" true; done
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+retry 20 in_landscape
+retry 30 ui_node "Mira Chen"
+retry 30 ui_node "0"
+capture keypad-t9-landscape
+retry 30 ui_node "Mira Chen" true
+retry 30 ui_node "+12025550188"
+adb shell settings put system user_rotation 0
+adb shell wm size reset
+adb shell settings put system font_scale 1.0
 retry 30 ui_node "+12025550188"
 adb shell input keyevent KEYCODE_BACK
-echo "PASS: T9 selects a matching contact and fills the redesigned keypad"
+echo "PASS: compact T9 keeps digits and Call in place; landscape selection survives rotation"
 
 retry 30 ui_node "Settings" true
 retry 30 ui_node "Caller announcement"
@@ -481,11 +609,23 @@ retry 30 ui_node "Принять" true
 retry 30 ui_node "Разговор"
 retry 30 ui_node "Фото контакта"
 capture connected-ru
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+retry 20 in_landscape
+retry 30 ui_node "Завершить"
+capture connected-landscape
+adb shell settings put system user_rotation 0
 retry 30 ui_node "Завершить" true
 retry 30 call_ended
 retry 30 ui_node "Недавние" true
 retry 30 ui_node "Фото контакта"
 echo "PASS: a saved caller's photo appears while ringing, during a call and in recents with large text and motion enabled"
+
+adb shell wm size 900x1600
+retry 30 ui_node "Контакты" true
+retry 30 ui_node "Все контакты"
+capture contacts-compact
+adb shell wm size reset
 
 adb shell logcat -d -b crash > "$output/crashes.txt"
 if grep -Fq "Process: $package," "$output/crashes.txt"; then
@@ -495,6 +635,7 @@ fi
 echo "PASS: no AureDial crash recorded"
 if [[ -n ${AURE_TEST_DIAGNOSTICS:-} ]]; then
     mkdir -p "$AURE_TEST_DIAGNOSTICS"
+    adb shell dumpsys gfxinfo "$package" > "$AURE_TEST_DIAGNOSTICS/gfxinfo.txt"
     adb shell dumpsys meminfo "$package" > "$AURE_TEST_DIAGNOSTICS/meminfo.txt"
 fi
 

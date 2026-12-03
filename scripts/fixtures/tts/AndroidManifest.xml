@@ -2,6 +2,18 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <application android:label="AureDial CI voice">
         <activity android:name=".SeedContactsActivity" android:exported="true" />
+        <activity android:name=".ContactIntentActivity" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.INSERT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/raw_contact" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.INSERT_OR_EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/contact" />
+            </intent-filter>
+        </activity>
         <service android:name=".SmokeVoiceService" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
