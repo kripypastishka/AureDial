@@ -110,17 +110,17 @@ internal fun RecordingPage(back: () -> Unit, link: RecordingLink?, inCall: Boole
             Text(formatRecordingDate(link.date), color = scheme.onSurfaceVariant)
         }
         item {
+            AureAction(stringResource(R.string.import_audio), {
+                if (runCatching { importFile.launch(arrayOf("audio/*")) }.isFailure) notify(R.string.action_failed)
+            }, Modifier.fillMaxWidth(), R.drawable.aure_plus, enabled = !pending)
+        }
+        item {
             AureCard {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.recording_unavailable), color = scheme.onSurfaceVariant)
                     TextButton(onClick = { explain = true }) { Text(stringResource(R.string.recording_why)) }
                 }
             }
-        }
-        item {
-            AureAction(stringResource(R.string.import_audio), {
-                if (runCatching { importFile.launch(arrayOf("audio/*")) }.isFailure) notify(R.string.action_failed)
-            }, Modifier.fillMaxWidth(), R.drawable.aure_plus, enabled = !pending)
         }
         if (pending) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (recordings.isNotEmpty()) item {
@@ -178,7 +178,11 @@ internal fun RecordingPage(back: () -> Unit, link: RecordingLink?, inCall: Boole
             Slider(position.coerceIn(0f, selected.durationMs.toFloat()), onValueChange = { dragging = it },
                 onValueChangeFinished = { dragging?.let { player.seek(it.toInt()) }; dragging = null },
                 valueRange = 0f..selected.durationMs.toFloat(), enabled = audio.ready && !inCall)
-            Text(formatRecordingTime(position.toLong()) + " / " + formatRecordingTime(selected.durationMs))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatRecordingTime(position.toLong()), style = MaterialTheme.typography.labelLarge)
+                Text(formatRecordingTime(selected.durationMs), style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant)
+            }
             if (inCall) Text(stringResource(R.string.recording_call_playback), color = scheme.onSurfaceVariant)
             if (transferMessage != 0) Text(stringResource(transferMessage), color = scheme.onSurfaceVariant)
             AureAction(

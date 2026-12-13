@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
@@ -39,12 +38,12 @@ internal fun IncomingCallScreen(call: CallView, otherCall: CallView?) {
             AureAction(
                 stringResource(R.string.reject), { CallRuntime.action(call.id, "reject") },
                 Modifier.weight(1f).heightIn(min = 64.dp), R.drawable.aure_decline,
-                color = scheme.errorContainer, ink = scheme.onErrorContainer,
+                color = scheme.error, ink = scheme.onError,
             )
             AureAction(
                 stringResource(R.string.answer), { CallRuntime.action(call.id, "answer") },
                 Modifier.weight(1f).heightIn(min = 64.dp), R.drawable.aure_answer,
-                color = Color(0xFFAEEDCE), ink = Color(0xFF15372A),
+                color = scheme.secondary, ink = scheme.onSecondary,
             )
         }
     }

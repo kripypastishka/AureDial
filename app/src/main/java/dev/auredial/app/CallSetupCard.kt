@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 internal enum class CallSetup(@field:StringRes val description: Int, @field:StringRes val action: Int?) {
     DEFAULT_APP(R.string.default_note, R.string.set_default),
     NOTIFICATIONS(R.string.call_alerts_needed, R.string.notifications),
+    MISSED(R.string.missed_channel_needed, R.string.missed_notification_channel),
     CHANNEL(R.string.call_channel_needed, R.string.incoming_call_settings),
     FULL_SCREEN(R.string.call_full_screen_needed, R.string.fullscreen),
     READY(R.string.call_setup_ready, null),
@@ -48,12 +49,10 @@ internal fun SettingsPage(status: CallSetup, openCalls: () -> Unit, openVoice: (
     val recordingsVisible = settingMatches(terms, recordTitle, stringResource(R.string.recording_search_terms))
     val voiceVisible = settingMatches(terms, voiceTitle, stringResource(R.string.voice_search_terms))
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp),
     ) {
-        AureHeading(stringResource(R.string.settings), trailing = {
-            AureAvatar(null, glyph = R.drawable.aure_settings, size = 49.dp)
-        })
+        AureHeading(stringResource(R.string.settings), Modifier.padding(vertical = 8.dp))
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.search_settings)) }, leadingIcon = { AureGlyph(R.drawable.aure_search) },
             shape = AureShapes.medium)

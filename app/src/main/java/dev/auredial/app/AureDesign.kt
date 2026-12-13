@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -34,79 +33,65 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val Day = lightColorScheme(
-    primary = Color(0xFF933F29), onPrimary = Color.White,
-    primaryContainer = Color(0xFFF7DFD4), onPrimaryContainer = Color(0xFF682B1A),
-    secondary = Color(0xFF3F6254), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCEAE0), onSecondaryContainer = Color(0xFF244638),
-    background = Color(0xFFF7F3EC), onBackground = Color(0xFF25211F),
-    surface = Color(0xFFFFFBF5), onSurface = Color(0xFF25211F),
-    surfaceVariant = Color(0xFFEFE7DD), onSurfaceVariant = Color(0xFF655B54),
-    surfaceContainer = Color(0xFFF3EDE4), surfaceContainerLow = Color(0xFFFAF6EF),
-    surfaceContainerHigh = Color(0xFFEFE7DD), surfaceContainerHighest = Color(0xFFEAE0D5),
-    outline = Color(0xFF857970), outlineVariant = Color(0xFFDDD0C3),
-    error = Color(0xFF9B3338), onError = Color.White,
-    errorContainer = Color(0xFFF9DDE0), onErrorContainer = Color(0xFF78232D),
+    primary = Color(0xFF254CB8), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDFE7FF), onPrimaryContainer = Color(0xFF193476),
+    secondary = Color(0xFF18694F), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD7F3E6), onSecondaryContainer = Color(0xFF104C39),
+    background = Color(0xFFF4F6FB), onBackground = Color(0xFF172438),
+    surface = Color(0xFFFFFFFF), onSurface = Color(0xFF172438),
+    surfaceVariant = Color(0xFFE9EDF5), onSurfaceVariant = Color(0xFF46566C),
+    surfaceContainer = Color(0xFFEDF1F8), surfaceContainerLow = Color(0xFFF8FAFE),
+    surfaceContainerHigh = Color(0xFFE6EBF4), surfaceContainerHighest = Color(0xFFDDE5F1),
+    outline = Color(0xFF748097), outlineVariant = Color(0xFFCCD5E1),
+    error = Color(0xFFAF303E), onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFCE2E5), onErrorContainer = Color(0xFF832231),
 )
 
 private val Night = darkColorScheme(
-    primary = Color(0xFFFFBC9F), onPrimary = Color(0xFF4B2116),
-    primaryContainer = Color(0xFF503126), onPrimaryContainer = Color(0xFFFFD9CA),
-    secondary = Color(0xFFADDEC7), onSecondary = Color(0xFF14382B),
-    secondaryContainer = Color(0xFF283B33), onSecondaryContainer = Color(0xFFC9F3E1),
-    background = Color(0xFF191816), onBackground = Color(0xFFF8EEE4),
-    surface = Color(0xFF211F1C), onSurface = Color(0xFFF8EEE4),
-    surfaceVariant = Color(0xFF302A25), onSurfaceVariant = Color(0xFFCFC0B4),
-    surfaceContainer = Color(0xFF282420), surfaceContainerLow = Color(0xFF25211E),
-    surfaceContainerHigh = Color(0xFF332D27), surfaceContainerHighest = Color(0xFF3B332D),
-    outline = Color(0xFF9C8C80), outlineVariant = Color(0xFF493D33),
-    error = Color(0xFFFFB4B7), onError = Color(0xFF610E1C),
-    errorContainer = Color(0xFF4D272A), onErrorContainer = Color(0xFFFFD7D9),
-)
-
-private val InCall = Night.copy(
-    primary = Color(0xFFFFC095), onPrimary = Color(0xFF462512),
-    primaryContainer = Color(0xFF483228), onPrimaryContainer = Color(0xFFFFDFC8),
-    background = Color(0xFF161A19), onBackground = Color(0xFFF9F2E9),
-    surface = Color(0xFF1E2422), onSurface = Color(0xFFF9F2E9),
-    surfaceVariant = Color(0xFF303A36), onSurfaceVariant = Color(0xFFC2CDC7),
-    surfaceContainer = Color(0xFF272F2C), surfaceContainerLow = Color(0xFF1E2522),
-    surfaceContainerHigh = Color(0xFF2E3934), surfaceContainerHighest = Color(0xFF36423D),
-    outline = Color(0xFF89A299), outlineVariant = Color(0xFF3D5048),
+    primary = Color(0xFFB3C8FF), onPrimary = Color(0xFF082561),
+    primaryContainer = Color(0xFF283F70), onPrimaryContainer = Color(0xFFDCE6FF),
+    secondary = Color(0xFF8ED8B6), onSecondary = Color(0xFF073A29),
+    secondaryContainer = Color(0xFF183E32), onSecondaryContainer = Color(0xFFBAF1D5),
+    background = Color(0xFF101722), onBackground = Color(0xFFE6EDFA),
+    surface = Color(0xFF192332), onSurface = Color(0xFFE6EDFA),
+    surfaceVariant = Color(0xFF263245), onSurfaceVariant = Color(0xFFB1C0D6),
+    surfaceContainer = Color(0xFF202C3C), surfaceContainerLow = Color(0xFF161F2D),
+    surfaceContainerHigh = Color(0xFF293649), surfaceContainerHighest = Color(0xFF324158),
+    outline = Color(0xFF8999B1), outlineVariant = Color(0xFF3D4B60),
+    error = Color(0xFFFFB3B7), onError = Color(0xFF640D20),
+    errorContainer = Color(0xFF532733), onErrorContainer = Color(0xFFFFDADE),
 )
 
 private val DefaultText = Typography()
 private val AureTypography = DefaultText.copy(
-    displayLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 47.sp, lineHeight = 50.sp, letterSpacing = (-1.8).sp),
-    displaySmall = TextStyle(fontFamily = FontFamily.Serif, fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = (-1.1).sp),
-    headlineSmall = TextStyle(fontFamily = FontFamily.Serif, fontSize = 27.sp, lineHeight = 32.sp, letterSpacing = (-0.45).sp),
+    displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-1.8).sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-1.1).sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = (-0.45).sp),
     titleLarge = DefaultText.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 26.sp),
     titleMedium = DefaultText.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
     labelMedium = DefaultText.labelMedium.copy(letterSpacing = 0.1.sp),
 )
 
 internal val AureShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp),
+    extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(26.dp),
 )
 
 @Composable
-internal fun AureTheme(onCall: Boolean = false, content: @Composable () -> Unit) {
-    val palette = when {
-        onCall -> InCall
-        isSystemInDarkTheme() -> Night
-        else -> Day
-    }
+internal fun AureTheme(content: @Composable () -> Unit) {
+    val palette = if (isSystemInDarkTheme()) Night else Day
     MaterialTheme(colorScheme = palette, typography = AureTypography, shapes = AureShapes, content = content)
 }
 
@@ -150,7 +135,7 @@ internal fun AureIconButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        modifier.size(48.dp).clip(AureShapes.medium)
+        modifier.size(48.dp).clip(CircleShape)
             .background(scheme.surfaceContainer)
             .pressable(enabled, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -167,7 +152,6 @@ internal fun AureCard(
 ) {
     Surface(
         modifier.fillMaxWidth(), color = color, shape = AureShapes.large,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(content = content)
     }
@@ -185,7 +169,7 @@ internal fun AureAction(
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.clip(AureShapes.medium)
+        modifier.clip(CircleShape)
             .background(if (enabled) color else scheme.surfaceContainerHigh)
             .pressable(enabled, onClick = onClick)
             .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -232,7 +216,7 @@ internal fun AureAvatar(
             .take(2).joinToString("") { it.take(1).uppercase() }
     }
     val bitmap = photo?.let { ContactPhotos.rememberBitmap(it, size, preferFullSize) }
-    Box(modifier.size(size).clip(AureShapes.medium).background(color), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
         if (bitmap != null) Image(
             bitmap, stringResource(R.string.contact_photo), Modifier.matchParentSize(), contentScale = ContentScale.Crop,
         )
@@ -250,7 +234,7 @@ internal fun AureHeading(
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.displaySmall)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
             if (subtitle != null) {
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
@@ -270,7 +254,7 @@ internal fun AureSegments(labels: List<String>, selected: Int, onSelect: (Int) -
                 tween(195), label = "Segment selection",
             )
             Box(
-                Modifier.clip(AureShapes.small).background(fill)
+                Modifier.clip(CircleShape).background(fill)
                     .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
                     .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
@@ -297,14 +281,13 @@ internal fun AureOption(
             .heightIn(min = 62.dp).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(38.dp).clip(AureShapes.small).background(scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-            AureGlyph(icon, size = 19.dp, tint = tint)
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            AureGlyph(icon, size = 23.dp, tint = tint)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
         AureGlyph(if (selected) R.drawable.aure_check else R.drawable.aure_chevron, size = 18.dp,

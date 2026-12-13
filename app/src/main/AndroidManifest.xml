@@ -25,6 +25,11 @@
             <intent-filter><action android:name="android.intent.action.DIAL" /><category android:name="android.intent.category.DEFAULT" /><data android:scheme="tel" /></intent-filter>
         </activity>
         <activity android:name=".CallActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTop" />
+        <activity-alias android:name=".MissedCallsEntry" android:targetActivity=".MainActivity" android:exported="false" />
+        <receiver android:name=".MissedCallsReceiver" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE">
+            <intent-filter><action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" /></intent-filter>
+        </receiver>
+        <receiver android:name=".DismissMissedCallsReceiver" android:exported="false" />
         <receiver android:name=".CallActionReceiver" android:exported="false" />
         <service android:name=".AureInCallService" android:foregroundServiceType="phoneCall" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true">
             <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
