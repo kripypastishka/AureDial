@@ -123,6 +123,23 @@ missed_notification_count() {
     [[ $(awk -F'|' '$2 == "dev.auredial.app" && $3 == 73 {n++} END {print n+0}' <<< "$keys") == "$1" ]]
 }
 
+missed_history_visible() {
+    dump_ui || return 1
+    python3 - "$output/ui.xml" "$package" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+nodes = [node for node in ET.parse(sys.argv[1]).iter("node") if node.get("package") == sys.argv[2]]
+selected = any(node.get("selected") == "true" and
+               any(child.get("text") == "Missed" for child in node.iter("node"))
+               for node in nodes)
+labels = [node.get("text", "") for node in nodes]
+missed = sum(label.startswith("Missed call · ") for label in labels)
+other = any(label.startswith(("Incoming call · ", "Declined call · ")) for label in labels)
+sys.exit(0 if selected and missed == 2 and not other else 1)
+PYTHON
+}
+
 notification_present() {
     adb shell dumpsys notification > "$output/notifications.txt" &&
         grep -Eq 'NotificationRecord\(.*pkg=dev\.auredial\.app .*id=72 .*channel=incoming_v2' "$output/notifications.txt"
@@ -360,7 +377,8 @@ for count in 1 2; do
 done
 adb shell cmd statusbar expand-notifications
 retry 30 ui_node "Missed calls: 2" true com.android.systemui
-retry 30 ui_node "Missed"
+retry 30 missed_history_visible
+capture missed-history
 retry 30 missed_notification_count 0
 echo "PASS: two unanswered GSM calls update one AureDial notification; tapping opens the missed-call history"
 
@@ -384,6 +402,7 @@ retry 30 ui_node "Speaker"
 capture audio-output
 adb shell input keyevent KEYCODE_BACK
 retry 30 ui_node "Dial" true
+retry 30 ui_node "Close keypad"
 capture call-keypad
 retry 30 ui_node "5" true
 retry 30 ui_node "Close keypad" true

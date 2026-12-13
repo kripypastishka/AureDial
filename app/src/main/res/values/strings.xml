@@ -189,4 +189,5 @@
 <string name="route_change_failed">Could not switch call audio.</string>
 <string name="missed_notification_channel">Missed calls</string>
 <string name="missed_count">Missed calls: %1$d</string>
+<string name="missed_channel_needed">Turn on missed call notifications in Android.</string>
 </resources>

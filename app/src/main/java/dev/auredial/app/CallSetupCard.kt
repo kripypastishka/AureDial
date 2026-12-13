@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 internal enum class CallSetup(@field:StringRes val description: Int, @field:StringRes val action: Int?) {
     DEFAULT_APP(R.string.default_note, R.string.set_default),
     NOTIFICATIONS(R.string.call_alerts_needed, R.string.notifications),
+    MISSED(R.string.missed_channel_needed, R.string.missed_notification_channel),
     CHANNEL(R.string.call_channel_needed, R.string.incoming_call_settings),
     FULL_SCREEN(R.string.call_full_screen_needed, R.string.fullscreen),
     READY(R.string.call_setup_ready, null),

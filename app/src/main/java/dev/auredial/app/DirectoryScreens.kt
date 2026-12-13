@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,6 +39,9 @@ import java.time.format.FormatStyle
 import dev.auredial.domain.t9Matches
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.withContext
 
 private val CallTypes = listOf(null, CallLog.Calls.MISSED_TYPE, CallLog.Calls.BLOCKED_TYPE)
@@ -74,7 +78,7 @@ internal fun SaveNumberOptions(number: String, onChoose: () -> Unit) {
 internal fun DirectoryPage(
     history: Boolean, revision: Int, dialer: Boolean, setup: CallSetup,
     onSetup: (CallSetup) -> Unit, request: () -> Unit, onDetails: (PhoneRow) -> Unit, onDial: () -> Unit,
-    onCall: (String) -> Unit, showMissed: Boolean, onMissedShown: () -> Unit,
+    onCall: (String) -> Unit, missedEvent: String?, onMissedShown: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val allowed = if (history) dialer && context.hasPermission(Manifest.permission.READ_CALL_LOG)
@@ -85,19 +89,25 @@ internal fun DirectoryPage(
     var rows by remember { mutableStateOf<List<PhoneRow>?>(null) }
     var failed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showMissed) {
-        if (showMissed) {
+    val listState = rememberLazyListState()
+    var request by remember { mutableStateOf(missedEvent) }
+    var loadedEvent by remember(revision, allowed) { mutableStateOf<String?>(null) }
+    LaunchedEffect(missedEvent) {
+        if (missedEvent != null) {
             query = ""
             filter = 1
-            onMissedShown()
+            request = missedEvent
+            listState.scrollToItem(0)
         }
     }
-    LaunchedEffect(revision, allowed, history) {
+    LaunchedEffect(revision, allowed, history, request) {
+        loadedEvent = null
         failed = false
         if (allowed) {
             val result = withContext(Dispatchers.IO) { runCatching { readPeople(context, history) } }
             rows = result.getOrNull()
             failed = result.isFailure
+            if (result.isSuccess) loadedEvent = request
         } else {
             rows = null
         }
@@ -122,8 +132,20 @@ internal fun DirectoryPage(
         }
     }
 
+    if (missedEvent != null && loadedEvent == missedEvent && allowed && filter == 1 && query.isEmpty()) {
+        val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+        val firstKey = visible.firstOrNull()?.key
+        val displayed by remember(firstKey, listState) {
+            derivedStateOf { firstKey != null && listState.layoutInfo.visibleItemsInfo.any { it.key == firstKey } }
+        }
+        LaunchedEffect(lifecycle, displayed, missedEvent) {
+            if (lifecycle == Lifecycle.State.RESUMED && displayed) onMissedShown(missedEvent)
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

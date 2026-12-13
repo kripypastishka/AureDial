@@ -461,6 +461,7 @@ class AureInCallService : InCallService() {
         val call = entries.values.firstOrNull { it.id == id }?.call ?: return
         if (call.state == Call.STATE_SELECT_PHONE_ACCOUNT && callAccounts(call.details).any { it.first == account }) {
             runCatching { call.phoneAccountSelected(account, false) }
+                .onFailure { Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show() }
         }
     }
     override fun onDestroy() {

@@ -187,4 +187,5 @@
 <string name="route_change_failed">Не удалось переключить звук вызова.</string>
 <string name="missed_notification_channel">Пропущенные звонки</string>
 <string name="missed_count">Пропущенных вызовов: %1$d</string>
+<string name="missed_channel_needed">Включи уведомления о пропущенных звонках в настройках Android.</string>
 </resources>

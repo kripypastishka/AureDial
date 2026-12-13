@@ -43,14 +43,16 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 class CallActivity : ComponentActivity() {
-    private var showKeypad by mutableStateOf(false)
+    private var keypadCallId by mutableStateOf<String?>(null)
+    private var requestKeypad by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        showKeypad = savedInstanceState?.getBoolean("keypad") ?: intent.getBooleanExtra("dialpad", false)
+        keypadCallId = savedInstanceState?.getString("keypadCallId")
+        requestKeypad = savedInstanceState?.getBoolean("requestKeypad") ?: intent.getBooleanExtra("dialpad", false)
         if (savedInstanceState == null) answerFromNotification(intent)
         setContent {
             AureTheme {
@@ -61,8 +63,18 @@ class CallActivity : ComponentActivity() {
                         if (CallRuntime.state.value.calls.isEmpty()) finish()
                     }
                 }
-                BackHandler(enabled = showKeypad) { showKeypad = false }
-                CallPresentation(ui, showKeypad, { showKeypad = !showKeypad }) {
+                val activeId = ui.calls.firstOrNull { it.state == Call.STATE_ACTIVE }?.id
+                LaunchedEffect(activeId, requestKeypad) {
+                    if (requestKeypad && activeId != null) {
+                        keypadCallId = activeId
+                        requestKeypad = false
+                    } else if (activeId != keypadCallId) {
+                        keypadCallId = null
+                    }
+                }
+                val keypad = activeId != null && keypadCallId == activeId
+                BackHandler(enabled = keypad) { keypadCallId = null }
+                CallPresentation(ui, keypad, { keypadCallId = if (keypad) null else activeId }) {
                     startActivity(Intent(Intent.ACTION_DIAL).setClass(this, MainActivity::class.java))
                 }
             }
@@ -72,12 +84,16 @@ class CallActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.hasExtra("dialpad")) showKeypad = intent.getBooleanExtra("dialpad", false)
+        if (intent.hasExtra("dialpad")) {
+            keypadCallId = null
+            requestKeypad = intent.getBooleanExtra("dialpad", false)
+        }
         answerFromNotification(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("keypad", showKeypad)
+        outState.putString("keypadCallId", keypadCallId)
+        outState.putBoolean("requestKeypad", requestKeypad)
         super.onSaveInstanceState(outState)
     }
 
@@ -93,7 +109,9 @@ class CallActivity : ComponentActivity() {
 @Composable
 private fun CallPresentation(ui: CallUi, keypad: Boolean, toggleKeypad: () -> Unit, addCall: () -> Unit) {
     val incoming = ui.calls.firstOrNull { isIncomingRinging(it.state) }
-    val primary = ui.calls.firstOrNull { it.state == Call.STATE_ACTIVE } ?: ui.calls.firstOrNull()
+    val primary = ui.calls.firstOrNull { it.state == Call.STATE_SELECT_PHONE_ACCOUNT }
+        ?: ui.calls.firstOrNull { it.state == Call.STATE_ACTIVE }
+        ?: ui.calls.firstOrNull()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (primary == null) return@Surface
         AnimatedContent(
@@ -140,7 +158,6 @@ private fun OngoingCallScreen(call: CallView, ui: CallUi, keypad: Boolean, toggl
         ) {
             CallStatusBar(stringResource(stateLabel), active || holding, call)
             CallIdentity(call, ringing = false)
-            ui.calls.filter { it.id != call.id }.forEach { SecondaryCall(it) }
             if (chooseSim) {
                 AureCard {
                     if (call.accounts.isEmpty()) {
@@ -151,6 +168,7 @@ private fun OngoingCallScreen(call: CallView, ui: CallUi, keypad: Boolean, toggl
                     }
                 }
             }
+            ui.calls.filter { it.id != call.id }.forEach { SecondaryCall(it) }
             if (compact && (active || holding)) {
                 CallDock(call, ui, keypad, toggleKeypad, addCall)
             }
@@ -159,7 +177,8 @@ private fun OngoingCallScreen(call: CallView, ui: CallUi, keypad: Boolean, toggl
             CallDock(call, ui, keypad, toggleKeypad, addCall)
         }
         AureAction(
-            stringResource(R.string.end_call), { CallRuntime.action(call.id, "end") },
+            stringResource(if (chooseSim) R.string.cancel_action else R.string.end_call),
+            { CallRuntime.action(call.id, "end") },
             Modifier.fillMaxWidth().heightIn(min = 57.dp), R.drawable.aure_decline,
             enabled = call.state != Call.STATE_DISCONNECTING,
             color = MaterialTheme.colorScheme.error, ink = MaterialTheme.colorScheme.onError,

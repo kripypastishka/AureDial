@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
     }
     private class DialRequest(val number: String)
     private var externalDial by mutableStateOf<DialRequest?>(null)
-    private var openMissed by mutableStateOf(false)
+    private var openMissed by mutableStateOf<String?>(null)
     private val roleRequest=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){refresh()}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         getPreferences(MODE_PRIVATE).edit {
@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
             !notifications.areNotificationsEnabled() -> CallSetup.NOTIFICATIONS
             importance != null && importance < NotificationManager.IMPORTANCE_HIGH -> CallSetup.CHANNEL
             !canShowCallFullScreen(this) -> CallSetup.FULL_SCREEN
+            notifications.getNotificationChannel(MISSED_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                CallSetup.MISSED
             else -> CallSetup.READY
         }
         revision.intValue++
@@ -133,9 +135,9 @@ class MainActivity : ComponentActivity() {
                     putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 }
             }
-            CallSetup.CHANNEL -> openSetting(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS) {
+            CallSetup.CHANNEL, CallSetup.MISSED -> openSetting(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS) {
                 putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                putExtra(Settings.EXTRA_CHANNEL_ID, INCOMING_CALL_CHANNEL)
+                putExtra(Settings.EXTRA_CHANNEL_ID, if (step == CallSetup.MISSED) MISSED_CHANNEL else INCOMING_CALL_CHANNEL)
             }
             CallSetup.FULL_SCREEN -> if (Build.VERSION.SDK_INT >= 34) {
                 openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) {
@@ -149,10 +151,9 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent:Intent) {
         if (intent.component?.className == MISSED_ACTIVITY) {
             externalDial = null
-            openMissed = true
-            acknowledgeMissedCalls(this)
+            openMissed = intent.identifier
         } else if (intent.action == Intent.ACTION_DIAL) {
-            openMissed = false
+            openMissed = null
             val number = intent.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart?.take(64).orEmpty()
             externalDial = DialRequest(number)
         }
@@ -180,7 +181,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || !savedInstanceState.containsKey(PENDING_DIAL)) {
             handleIntent(intent)
         } else {
-            openMissed = savedInstanceState.getBoolean("pending_missed")
+            openMissed = savedInstanceState.getString("pending_missed_event")
             externalDial = savedInstanceState.getString(PENDING_DIAL)?.let(::DialRequest)
         }
         val store = RuleStore(this)
@@ -240,7 +241,7 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(openMissed) {
-            if (openMissed) {
+            if (openMissed != null) {
                 details = null
                 back()
                 tab = HomePage.RECENTS
@@ -258,7 +259,10 @@ class MainActivity : ComponentActivity() {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (subpage == null) HomeDock(tab) { tab = it }
+                if (subpage == null) HomeDock(tab) {
+                    if (it != HomePage.RECENTS) openMissed = null
+                    tab = it
+                }
             },
             floatingActionButton = {
                 if (subpage == null) FloatingActionButton(
@@ -294,8 +298,13 @@ class MainActivity : ComponentActivity() {
                         when (destination) {
                             HomePage.RECENTS, HomePage.CONTACTS -> DirectoryPage(
                                 history = destination == HomePage.RECENTS, revision = revision, dialer = defaultPhone,
-                                showMissed = destination == HomePage.RECENTS && openMissed,
-                                onMissedShown = { openMissed = false },
+                                missedEvent = openMissed.takeIf { destination == HomePage.RECENTS && page == destination },
+                                onMissedShown = { event ->
+                                    if (openMissed == event) {
+                                        openMissed = null
+                                        acknowledgeVisibleMissedCalls(this@MainActivity, event)
+                                    }
+                                },
                                 setup = setup, onSetup = ::configureCalls,
                                 request = {
                                     val permission = if (destination == HomePage.RECENTS) Manifest.permission.READ_CALL_LOG
@@ -347,7 +356,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // A configuration change can occur before Compose first presents an external number.
-        outState.putBoolean("pending_missed", openMissed)
+        outState.putString("pending_missed_event", openMissed)
         outState.putString(PENDING_DIAL, externalDial?.number)
     }
 
