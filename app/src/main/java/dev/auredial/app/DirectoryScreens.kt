@@ -90,24 +90,24 @@ internal fun DirectoryPage(
     var failed by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
-    var request by remember { mutableStateOf(missedEvent) }
+    var loadEvent by remember { mutableStateOf(missedEvent) }
     var loadedEvent by remember(revision, allowed) { mutableStateOf<String?>(null) }
     LaunchedEffect(missedEvent) {
         if (missedEvent != null) {
             query = ""
             filter = 1
-            request = missedEvent
+            loadEvent = missedEvent
             listState.scrollToItem(0)
         }
     }
-    LaunchedEffect(revision, allowed, history, request) {
+    LaunchedEffect(revision, allowed, history, loadEvent) {
         loadedEvent = null
         failed = false
         if (allowed) {
             val result = withContext(Dispatchers.IO) { runCatching { readPeople(context, history) } }
             rows = result.getOrNull()
             failed = result.isFailure
-            if (result.isSuccess) loadedEvent = request
+            if (result.isSuccess) loadedEvent = loadEvent
         } else {
             rows = null
         }
